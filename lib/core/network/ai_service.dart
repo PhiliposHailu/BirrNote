@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'api_key_provider.dart';
@@ -10,6 +11,50 @@ class AiService {
 
   AiService(this.apiKey, {this.modelName = kDefaultModelId});
 
+  /// Validates and normalizes AI-extracted expense items so malformed numbers,
+  /// zero/negative values, or invented categories never corrupt SQLite.
+  static List<Map<String, dynamic>> sanitizeParsedItems(
+    List<dynamic> rawList,
+    List<String> allowedCategories,
+  ) {
+    final fallbackCategory = allowedCategories.contains('Others')
+        ? 'Others'
+        : (allowedCategories.isNotEmpty ? allowedCategories.first : 'Others');
+    final lowerToCanonical = {
+      for (final c in allowedCategories) c.trim().toLowerCase(): c,
+    };
+
+    final sanitized = <Map<String, dynamic>>[];
+    for (final raw in rawList) {
+      if (raw is! Map) continue;
+
+      final note = (raw['extractedNote'] ?? '').toString().trim();
+      final rawAmount = raw['amount'];
+      final amount = rawAmount is num
+          ? rawAmount.toDouble()
+          : double.tryParse(rawAmount?.toString().replaceAll(',', '') ?? '');
+      if (amount == null || !amount.isFinite || amount <= 0) continue;
+
+      final rawQty = raw['quantity'];
+      final parsedQty = rawQty is num
+          ? rawQty.round()
+          : int.tryParse(rawQty?.toString() ?? '') ?? 1;
+      final quantity = parsedQty < 1 ? 1 : parsedQty;
+
+      final rawCat = (raw['category'] ?? '').toString().trim().toLowerCase();
+      final category = lowerToCanonical[rawCat] ?? fallbackCategory;
+
+      sanitized.add({
+        'extractedNote': note.isEmpty ? category : note,
+        'amount': amount,
+        'category': category,
+        'quantity': quantity,
+      });
+    }
+
+    return sanitized;
+  }
+
   // returns a List of Maps!
   Future<List<Map<String, dynamic>>?> parseNoteToExpenses(
     String note,
@@ -17,7 +62,6 @@ class AiService {
   ) async {
     if (apiKey == null || apiKey!.isEmpty) return null;
 
-    // Turn the list of categories into a single comma-separated string (e.g. "Food, Transport, Bills")
     final categoriesString = categories.join(', ');
 
     final model = GenerativeModel(
@@ -35,7 +79,6 @@ class AiService {
         5. You MUST classify each item into EXACTLY ONE of these categories: [$categoriesString]. 
            Do not make up new categories outside of this list!
       '''),
-
       generationConfig: GenerationConfig(
         responseMimeType: 'application/json',
         responseSchema: Schema.array(
@@ -64,16 +107,19 @@ class AiService {
     );
 
     try {
-      final response = await model.generateContent([Content.text(note)]);
+      final response = await model
+          .generateContent([Content.text(note)])
+          .timeout(const Duration(seconds: 25));
 
       if (response.text != null) {
-        // Decode the JSON array
         final List<dynamic> decodedList = jsonDecode(response.text!);
-        // Cast it safely to a List of Maps
-        return decodedList.cast<Map<String, dynamic>>();
+        final sanitized = sanitizeParsedItems(decodedList, categories);
+        return sanitized.isNotEmpty ? sanitized : null;
       }
     } catch (e) {
-      print('AI Parsing Error: $e');
+      if (kDebugMode) {
+        debugPrint('AI Parsing Error (${e.runtimeType})');
+      }
       return null;
     }
     return null;
@@ -110,21 +156,17 @@ class AiService {
       final List<Content> geminiHistory = [];
       String newestMessage = "";
 
-      // We filter out any typing placeholders or errors from the history
       final filteredList = chatHistory
           .where((msg) => msg['role'] == 'user' || msg['role'] == 'ai')
           .toList();
 
-      // FIXED: Cap the history strictly to the last 10 messages to prevent token bloat
       final truncatedList = filteredList.length > 10
           ? filteredList.sublist(filteredList.length - 10)
           : filteredList;
 
       if (truncatedList.isNotEmpty) {
-        // A. Isolate the very last user message (the active question)
         newestMessage = truncatedList.last['text'] ?? '';
 
-        // B. Map all previous messages before it into Gemini Content objects!
         for (int i = 0; i < truncatedList.length - 1; i++) {
           final msg = truncatedList[i];
           if (msg['role'] == 'user') {
@@ -135,14 +177,15 @@ class AiService {
         }
       }
 
-      // C. Start the chat session with our loaded history backlog!
       final chat = model.startChat(history: geminiHistory);
-
-      // D. Send the active question through the chat stream
-      final response = await chat.sendMessage(Content.text(newestMessage));
+      final response = await chat
+          .sendMessage(Content.text(newestMessage))
+          .timeout(const Duration(seconds: 30));
       return response.text ?? "I'm sorry, I couldn't process that right now.";
     } catch (e) {
-      print('Advisor AI Error: $e');
+      if (kDebugMode) {
+        debugPrint('Advisor AI Error (${e.runtimeType})');
+      }
       return "Looks like you're offline or there was an error connecting to the AI.";
     }
   }

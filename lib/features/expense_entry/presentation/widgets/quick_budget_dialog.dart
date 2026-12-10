@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/database/database_provider.dart';
 import '../../../../core/utils/locale_provider.dart';
+import '../../data/budget_providers.dart';
+import '../../data/expense_providers.dart';
 
 class QuickBudgetDialog extends ConsumerStatefulWidget {
-  const QuickBudgetDialog({super.key});
+  final double? initialAmount;
+  final String? initialPeriod;
+  final bool hasExistingBudget;
+
+  const QuickBudgetDialog({
+    super.key,
+    this.initialAmount,
+    this.initialPeriod,
+    this.hasExistingBudget = false,
+  });
 
   @override
   ConsumerState<QuickBudgetDialog> createState() => _QuickBudgetDialogState();
@@ -12,7 +22,9 @@ class QuickBudgetDialog extends ConsumerStatefulWidget {
 
 class _QuickBudgetDialogState extends ConsumerState<QuickBudgetDialog> {
   final _amountController = TextEditingController();
-  String _selectedPeriod = 'Weekly';
+  late String _selectedPeriod;
+  String? _amountError;
+
   final List<String> _periods = [
     'Daily',
     'Weekly',
@@ -22,9 +34,37 @@ class _QuickBudgetDialogState extends ConsumerState<QuickBudgetDialog> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _selectedPeriod = _periods.contains(widget.initialPeriod)
+        ? widget.initialPeriod!
+        : 'Weekly';
+    if (widget.initialAmount != null && widget.initialAmount! > 0) {
+      _amountController.text = widget.initialAmount!.toStringAsFixed(0);
+    }
+  }
+
+  @override
   void dispose() {
     _amountController.dispose();
     super.dispose();
+  }
+
+  String _localizedPeriod(WidgetRef ref, String period) {
+    switch (period) {
+      case 'Daily':
+        return ref.watch(trProvider('daily'));
+      case 'Weekly':
+        return ref.watch(trProvider('weekly'));
+      case 'Monthly':
+        return ref.watch(trProvider('monthly'));
+      case 'Quarterly':
+        return ref.watch(trProvider('quarterly'));
+      case 'Yearly':
+        return ref.watch(trProvider('yearly'));
+      default:
+        return period;
+    }
   }
 
   @override
@@ -32,7 +72,9 @@ class _QuickBudgetDialogState extends ConsumerState<QuickBudgetDialog> {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       title: Text(
-        ref.watch(trProvider('set_budget')),
+        widget.hasExistingBudget
+            ? ref.watch(trProvider('edit_budget'))
+            : ref.watch(trProvider('set_budget')),
         textAlign: TextAlign.center,
         style: const TextStyle(fontWeight: FontWeight.bold),
       ),
@@ -42,51 +84,81 @@ class _QuickBudgetDialogState extends ConsumerState<QuickBudgetDialog> {
           Text(
             ref.watch(trProvider('tap_to_set_budget')),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.grey, fontSize: 13),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 13,
+            ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           DropdownButtonFormField<String>(
-            value: _selectedPeriod,
+            initialValue: _selectedPeriod,
             decoration: InputDecoration(
               labelText: ref.watch(trProvider('cycle')),
-              border: const OutlineInputBorder(),
             ),
             items: _periods
-                .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+                .map(
+                  (p) => DropdownMenuItem(
+                    value: p,
+                    child: Text(_localizedPeriod(ref, p)),
+                  ),
+                )
                 .toList(),
             onChanged: (val) {
               if (val != null) setState(() => _selectedPeriod = val);
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           TextField(
             controller: _amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) {
+              if (_amountError != null) {
+                setState(() => _amountError = null);
+              }
+            },
             decoration: InputDecoration(
               labelText: ref.watch(trProvider('limit_amount')),
-              border: const OutlineInputBorder(),
+              prefixText: 'ETB ',
+              errorText: _amountError,
             ),
           ),
+          if (widget.hasExistingBudget) ...[
+            const SizedBox(height: 12),
+            TextButton.icon(
+              icon: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              label: Text(
+                ref.watch(trProvider('remove_budget')),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              onPressed: () async {
+                final controller = ref.read(budgetControllerProvider);
+                Navigator.pop(context);
+                await controller.deleteBudget();
+              },
+            ),
+          ],
         ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(
-            ref.watch(trProvider('cancel')),
-            style: const TextStyle(color: Colors.red),
-          ),
+          child: Text(ref.watch(trProvider('cancel'))),
         ),
         FilledButton(
           onPressed: () async {
-            final text = _amountController.text;
-            final limit = double.tryParse(text);
-            if (limit != null && limit > 0) {
-              Navigator.pop(context);
-              await ref
-                  .read(budgetDaoProvider)
-                  .setBudget(limit, _selectedPeriod);
+            final limit = parsePositiveMoney(_amountController.text);
+            if (limit == null) {
+              setState(() {
+                _amountError = ref.read(trProvider('amount_required_error'));
+              });
+              return;
             }
+            final controller = ref.read(budgetControllerProvider);
+            Navigator.pop(context);
+            await controller.setBudget(limit, _selectedPeriod);
           },
           child: Text(ref.watch(trProvider('save'))),
         ),

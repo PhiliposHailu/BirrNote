@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/notifications/notification_service.dart';
-import 'samsung_time_dialog.dart'; // Import our new clean dialog!
+import '../../../../core/utils/locale_provider.dart';
+import '../../../weekly_routine/data/routine_providers.dart';
+import 'samsung_time_dialog.dart';
 
-class DailyReminderCard extends StatefulWidget {
+class DailyReminderCard extends ConsumerStatefulWidget {
   const DailyReminderCard({super.key});
 
   @override
-  State<DailyReminderCard> createState() => _DailyReminderCardState();
+  ConsumerState<DailyReminderCard> createState() => _DailyReminderCardState();
 }
 
-class _DailyReminderCardState extends State<DailyReminderCard> {
+class _DailyReminderCardState extends ConsumerState<DailyReminderCard> {
   bool _isEnabled = false;
-  int _hour = 21; // Default to 9:00 PM (21:00)
+  int _hour = 18; // Default to 6:00 PM unified check-in
   int _minute = 0;
 
   final _notificationService = NotificationService();
@@ -25,9 +28,10 @@ class _DailyReminderCardState extends State<DailyReminderCard> {
 
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _isEnabled = prefs.getBool('is_reminder_enabled') ?? false;
-      _hour = prefs.getInt('reminder_hour') ?? 21;
+      _hour = prefs.getInt('reminder_hour') ?? 18;
       _minute = prefs.getInt('reminder_minute') ?? 0;
     });
   }
@@ -39,72 +43,55 @@ class _DailyReminderCardState extends State<DailyReminderCard> {
     return '$displayHour:$displayMinute $amPm';
   }
 
-  String _getTimeRemaining(int hour, int minute) {
-    final now = DateTime.now();
-    var scheduled = DateTime(now.year, now.month, now.day, hour, minute);
-
-    if (scheduled.isBefore(now)) {
-      scheduled = scheduled.add(const Duration(days: 1));
+  Future<void> _openTimePicker() async {
+    final granted = await _notificationService.requestPermission();
+    if (!granted) {
+      if (mounted) setState(() => _isEnabled = false);
+      return;
     }
 
-    final difference = scheduled.difference(now);
-    final hrs = difference.inHours;
-    final mins = difference.inMinutes % 60;
-
-    if (hrs == 0) {
-      return 'In $mins min';
+    final exactGranted = await _notificationService
+        .requestExactAlarmsPermission();
+    if (!exactGranted && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ref.read(trProvider('exact_alarm_warning'))),
+          duration: const Duration(seconds: 4),
+        ),
+      );
     }
-    return 'In $hrs hr, $mins min';
+
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => SamsungTimeDialog(
+        initialHour: _hour,
+        initialMinute: _minute,
+        onSave: (hour, minute) async {
+          Navigator.pop(ctx);
+          setState(() {
+            _isEnabled = true;
+            _hour = hour;
+            _minute = minute;
+          });
+
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool('is_reminder_enabled', true);
+          await prefs.setInt('reminder_hour', hour);
+          await prefs.setInt('reminder_minute', minute);
+
+          await _notificationService.scheduleDailyReminder(hour, minute);
+          await ref
+              .read(routineLogicProvider)
+              .rescheduleUnifiedEveningCheckIn();
+        },
+      ),
+    );
   }
 
   Future<void> _toggleReminder(bool value) async {
     if (value) {
-      final granted = await _notificationService.requestPermission();
-      if (!granted) {
-        setState(() => _isEnabled = false);
-        return;
-      }
-
-      // NEW: Explicitly request Exact Alarms permission for Android 14+
-      // This will open the settings page if they haven't granted it yet.
-      final exactGranted = await _notificationService
-          .requestExactAlarmsPermission();
-      if (!exactGranted && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Warning: Exact alarms are disabled in your settings! Your reminder may be delayed by up to 30 minutes to save battery.',
-            ),
-            duration: Duration(seconds: 5),
-          ),
-        );
-      }
-
-      if (mounted) {
-        // POP OPEN OUR NEW CLEAN, DRY DIALOG!
-        showDialog(
-          context: context,
-          builder: (context) => SamsungTimeDialog(
-            initialHour: _hour,
-            initialMinute: _minute,
-            onSave: (hour, minute) async {
-              Navigator.pop(context); // Close dialog
-              setState(() {
-                _isEnabled = true;
-                _hour = hour;
-                _minute = minute;
-              });
-
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.setBool('is_reminder_enabled', true);
-              await prefs.setInt('reminder_hour', hour);
-              await prefs.setInt('reminder_minute', minute);
-
-              await _notificationService.scheduleDailyReminder(hour, minute);
-            },
-          ),
-        );
-      }
+      await _openTimePicker();
     } else {
       setState(() => _isEnabled = false);
       final prefs = await SharedPreferences.getInstance();
@@ -115,40 +102,34 @@ class _DailyReminderCardState extends State<DailyReminderCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      color: Theme.of(
-        context,
-      ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Row(
-          children: [
-            const Icon(Icons.notifications_active_outlined, size: 28),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Daily Reminder',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _isEnabled
-                        ? 'Remind me daily at ${_formatTime12h(_hour, _minute)} (${_getTimeRemaining(_hour, _minute)})'
-                        : 'Receive a reminder to log your spending every night',
-                    style: const TextStyle(color: Colors.grey, fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
-            Switch(value: _isEnabled, onChanged: _toggleReminder),
-          ],
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return ListTile(
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: Colors.amber.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Icon(
+          Icons.notifications_active_outlined,
+          color: Colors.amber,
+          size: 22,
         ),
       ),
+      title: Text(
+        ref.watch(trProvider('daily_reminder')),
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+      subtitle: Text(
+        _isEnabled
+            ? '${ref.watch(trProvider('daily_reminder_at'))} ${_formatTime12h(_hour, _minute)}'
+            : ref.watch(trProvider('daily_reminder_desc')),
+        style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
+      ),
+      trailing: Switch(value: _isEnabled, onChanged: _toggleReminder),
+      onTap: _openTimePicker,
     );
   }
 }

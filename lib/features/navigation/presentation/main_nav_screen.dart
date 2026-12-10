@@ -7,12 +7,12 @@ import '../../dashboard/presentation/dashboard_screen.dart';
 import '../../ai_advisor/presentation/advisor_screen.dart';
 import '../../../core/notifications/notification_service.dart';
 import '../../../core/sms/sms_models.dart';
-import '../../../core/sms/sms_listener_service.dart';
-import '../../../core/database/database_provider.dart';
+import '../../../core/sms/sms_providers.dart';
 import '../../expense_entry/presentation/widgets/manual_entry_sheet.dart';
 import '../../expense_entry/presentation/history_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../expense_entry/presentation/widgets/onboarding_tour.dart';
+import '../../weekly_routine/presentation/widgets/evening_review_sheet.dart';
 import '../../../core/utils/locale_provider.dart';
 
 class NavIndexNotifier extends Notifier<int> {
@@ -63,28 +63,35 @@ class _MainNavScreenState extends ConsumerState<MainNavScreen> {
 
   void _setupNotificationListener() {
     _notificationSub = NotificationService().onPayloadTapped.listen((payload) {
+      if (!mounted) return;
+      if (payload == NotificationService.eveningReviewPayload) {
+        ref.read(navIndexProvider.notifier).updateState(0);
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (context) => const EveningReviewSheet(),
+        );
+        return;
+      }
+
       try {
         final parsed = ParsedBankSms.fromJson(payload);
-        if (mounted) {
-          ref.read(navIndexProvider.notifier).updateState(0);
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            useSafeArea: true,
-            builder: (context) => ManualEntrySheet(initialSms: parsed),
-          );
-        }
-      } catch (_) {}
+        ref.read(navIndexProvider.notifier).updateState(0);
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (context) => ManualEntrySheet(initialSms: parsed),
+        );
+      } catch (_) {
+        // Ignore malformed notification payload
+      }
     });
   }
 
   Future<void> _checkSmsTrackingOnBoot() async {
-    final prefs = await SharedPreferences.getInstance();
-    final isEnabled = prefs.getBool('auto_track_sms') ?? false;
-    if (isEnabled) {
-      final expenseDao = ref.read(expenseDaoProvider);
-      await SmsListenerService().startListening(expenseDao: expenseDao);
-    }
+    await ref.read(smsControllerProvider).startIfEnabledAndPermitted();
   }
 
   @override
@@ -113,12 +120,13 @@ class _MainNavScreenState extends ConsumerState<MainNavScreen> {
   Widget build(BuildContext context) {
     final currentIndex = ref.watch(navIndexProvider);
 
-    // NEW: Safely listen for external requests to launch the tour!
+    // Listen for external requests to launch the tour!
     ref.listen<int>(tourTriggerProvider, (previous, next) {
       if (next > (previous ?? 0)) {
+        final tourContext = context;
         Future.delayed(const Duration(milliseconds: 500), () {
-          if (mounted) {
-            OnboardingTour.show(context, ref);
+          if (mounted && tourContext.mounted) {
+            OnboardingTour.show(tourContext, ref);
           }
         });
       }

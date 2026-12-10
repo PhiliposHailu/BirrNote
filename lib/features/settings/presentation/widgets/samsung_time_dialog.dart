@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/utils/locale_provider.dart';
 import 'time_roller_column.dart';
 
-class SamsungTimeDialog extends StatefulWidget {
+class SamsungTimeDialog extends ConsumerStatefulWidget {
   final int initialHour;
   final int initialMinute;
-  final Function(int hour, int minute) onSave;
+  final Future<void> Function(int hour, int minute) onSave;
 
   const SamsungTimeDialog({
     super.key,
@@ -14,30 +16,27 @@ class SamsungTimeDialog extends StatefulWidget {
   });
 
   @override
-  State<SamsungTimeDialog> createState() => _SamsungTimeDialogState();
+  ConsumerState<SamsungTimeDialog> createState() => _SamsungTimeDialogState();
 }
 
-class _SamsungTimeDialogState extends State<SamsungTimeDialog> {
-  late int _selectedHourIndex; // Stores index 0-11
+class _SamsungTimeDialogState extends ConsumerState<SamsungTimeDialog> {
+  late int _selectedHourIndex;
   late int _selectedMinute;
-  late int _selectedAmPmIndex; // 0 = AM, 1 = PM
+  late int _selectedAmPmIndex;
 
   @override
   void initState() {
     super.initState();
     _selectedMinute = widget.initialMinute;
 
-    // 1. TRANSLATION: 24h hour (0-23) ──► 12h hour (1-12) & AM/PM
     int displayHour = widget.initialHour % 12;
     if (displayHour == 0) displayHour = 12;
-    _selectedHourIndex = displayHour - 1; // Maps 1-12 to index 0-11
-
+    _selectedHourIndex = displayHour - 1;
     _selectedAmPmIndex = widget.initialHour >= 12 ? 1 : 0;
   }
 
   void _handleSave() {
-    // 2. TRANSLATION: 12h hour & AM/PM ──► 24h hour (0-23)
-    final finalHourVal = _selectedHourIndex + 1; // Map index 0-11 back to 1-12
+    final finalHourVal = _selectedHourIndex + 1;
     final isPm = _selectedAmPmIndex == 1;
 
     int final24hHour = finalHourVal;
@@ -52,56 +51,53 @@ class _SamsungTimeDialogState extends State<SamsungTimeDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return AlertDialog(
-      backgroundColor: const Color(0xFF121212),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      title: const Text(
-        'Set Reminder',
+      title: Text(
+        ref.watch(trProvider('set_reminder')),
         textAlign: TextAlign.center,
         style: TextStyle(
-          color: Colors.grey,
+          color: colorScheme.onSurfaceVariant,
           fontSize: 16,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w600,
         ),
       ),
       content: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // 1. THE 12-HOUR COLUMN
           TimeRollerColumn(
-            label: 'Hours',
+            label: ref.watch(trProvider('hours')),
             maxCount: 12,
             initialItem: _selectedHourIndex,
-            is12Hour: true, // TRIGGERS 12H MODE!
+            is12Hour: true,
             onChanged: (val) => _selectedHourIndex = val,
           ),
-
-          const Text(
+          Text(
             ':',
             style: TextStyle(
               fontSize: 32,
               fontWeight: FontWeight.bold,
-              color: Colors.grey,
+              color: colorScheme.onSurfaceVariant,
             ),
           ),
-
-          // 2. THE MINUTES COLUMN
           TimeRollerColumn(
-            label: 'Minutes',
+            label: ref.watch(trProvider('minutes')),
             maxCount: 60,
             initialItem: _selectedMinute,
             onChanged: (val) => _selectedMinute = val,
           ),
-
           const SizedBox(width: 8),
-
-          // 3. THE AM/PM COLUMN
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'AM/PM',
-                style: TextStyle(color: Colors.grey, fontSize: 12),
+              Text(
+                ref.watch(trProvider('ampm')),
+                style: TextStyle(
+                  color: colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
               ),
               const SizedBox(height: 8),
               SizedBox(
@@ -130,13 +126,13 @@ class _SamsungTimeDialogState extends State<SamsungTimeDialog> {
                         child: Text(
                           label,
                           style: TextStyle(
-                            fontSize: isSelected ? 24 : 18,
+                            fontSize: isSelected ? 22 : 17,
                             fontWeight: isSelected
                                 ? FontWeight.bold
                                 : FontWeight.normal,
                             color: isSelected
-                                ? Colors.white
-                                : Colors.grey.withValues(alpha: 0.4),
+                                ? colorScheme.onSurface
+                                : colorScheme.onSurface.withValues(alpha: 0.4),
                           ),
                         ),
                       );
@@ -151,9 +147,12 @@ class _SamsungTimeDialogState extends State<SamsungTimeDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel', style: TextStyle(color: Colors.red)),
+          child: Text(ref.watch(trProvider('cancel'))),
         ),
-        FilledButton(onPressed: _handleSave, child: const Text('Save')),
+        FilledButton(
+          onPressed: _handleSave,
+          child: Text(ref.watch(trProvider('save'))),
+        ),
       ],
     );
   }

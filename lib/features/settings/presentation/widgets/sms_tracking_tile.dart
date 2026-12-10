@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
-import '../../../../core/database/database_provider.dart';
-import '../../../../core/sms/sms_listener_service.dart';
 import '../../../../core/sms/sms_providers.dart';
 import '../../../../core/utils/locale_provider.dart';
 
@@ -15,12 +13,8 @@ class SmsTrackingTile extends ConsumerWidget {
     bool enable,
   ) async {
     if (enable) {
-      final status = await Permission.sms.request();
-      if (status.isGranted) {
-        await ref.read(smsTrackingEnabledProvider.notifier).setEnabled(true);
-        final expenseDao = ref.read(expenseDaoProvider);
-        await SmsListenerService().startListening(expenseDao: expenseDao);
-
+      final granted = await ref.read(smsControllerProvider).enableAndStart();
+      if (granted) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -45,8 +39,7 @@ class SmsTrackingTile extends ConsumerWidget {
         }
       }
     } else {
-      await ref.read(smsTrackingEnabledProvider.notifier).setEnabled(false);
-      SmsListenerService().stopListening();
+      await ref.read(smsControllerProvider).disableAndStop();
     }
   }
 

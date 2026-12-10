@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,6 +8,8 @@ import 'package:timezone/data/latest_all.dart'
 import 'package:timezone/timezone.dart' as tz;
 
 class NotificationService {
+  static const String eveningReviewPayload = 'evening_review';
+
   NotificationService._internal();
   static final NotificationService _instance = NotificationService._internal();
   factory NotificationService() => _instance;
@@ -28,19 +31,13 @@ class NotificationService {
       final currentTimeZoneInfo = await FlutterTimezone.getLocalTimezone();
       tz.setLocalLocation(tz.getLocation(currentTimeZoneInfo.identifier));
     } catch (e) {
-      // SECURE FALLBACK: If lookup fails, try to load Addis Ababa.
-      // If that somehow fails, fallback to UTC so it NEVER crashes your bootup!
-      print(
-        "⚠️ Timezone setup failed, attempting fallback to Africa/Addis_Ababa. Error: $e",
-      );
+      if (kDebugMode) {
+        debugPrint('Timezone lookup failed (${e.runtimeType}), falling back.');
+      }
       try {
         tz.setLocalLocation(tz.getLocation('Africa/Addis_Ababa'));
-        print(
-          "🔔 BirrNote Fallback Match: Success! Set default local zone to Addis_Ababa.",
-        );
-      } catch (innerError) {
+      } catch (_) {
         tz.setLocalLocation(tz.UTC);
-        print("🔔 BirrNote Fallback Match: Extreme recovery! Set zone to UTC.");
       }
     }
 
@@ -96,14 +93,20 @@ class NotificationService {
     return granted ?? true;
   }
 
-  // 4. SCHEDULE DAILY REMINDER (With Large Icon support!)
-  Future<void> scheduleDailyReminder(int hour, int minute) async {
+  // 4. SCHEDULE DAILY EVENING CHECK-IN (Unified Routine + Spending Reminder)
+  Future<void> scheduleDailyReminder(
+    int hour,
+    int minute, {
+    String? customTitle,
+    String? customBody,
+    String payload = eveningReviewPayload,
+  }) async {
     await cancelReminder();
 
     const androidDetails = AndroidNotificationDetails(
       'daily_reminder_channel',
-      'Daily Reminders',
-      channelDescription: 'Reminds you to log your daily spending',
+      'Evening Check-In',
+      channelDescription: 'Daily evening check-in to review or log spending',
       importance: Importance.max,
       priority: Priority.high,
     );
@@ -122,44 +125,42 @@ class NotificationService {
       scheduledDate = scheduledDate.add(const Duration(days: 1));
     }
 
-    print("---------------------------------------------");
-    print("⏰ BIRRNOTE NOTIFICATION LOGGER");
-    print("Current System Time (Local): $now");
-    print("Inferred App Timezone:       ${tz.local.name}");
-    print("Selected Hour:Minute:        $hour:$minute");
-    print("Calculated Schedule Time:    $scheduledDate");
-    print(
-      "Is Scheduled for Tomorrow?   ${scheduledDate.isAfter(now.add(const Duration(hours: 1)))}",
-    );
-    print("---------------------------------------------");
+    final title = customTitle ?? 'Evening Check-In 📝';
+    final body =
+        customBody ??
+        'Review your spending or add today\'s extras in BirrNote.';
+
+    if (kDebugMode) {
+      debugPrint(
+        'BirrNote scheduling daily check-in at $hour:$minute (${tz.local.name})',
+      );
+    }
 
     try {
       await _plugin.zonedSchedule(
         id: 100,
-        title: 'Time to log your spending! 📝',
-        body: 'Keep your daily budget on track. Tap to log today\'s expenses.',
+        title: title,
+        body: body,
+        payload: payload,
         scheduledDate: scheduledDate,
         notificationDetails: const NotificationDetails(android: androidDetails),
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
       );
-      print("✅ Daily Reminder scheduled successfully with EXACT precision.");
     } catch (e) {
-      print(
-        "⚠️ Android exact alarm permission was blocked by your device. Auto-falling back to inexact. Error: $e",
-      );
+      if (kDebugMode) {
+        debugPrint('Exact alarm blocked (${e.runtimeType}), using inexact.');
+      }
 
       await _plugin.zonedSchedule(
         id: 100,
-        title: 'Time to log your spending! 📝',
-        body: 'Keep your daily budget on track. Tap to log today\'s expenses.',
+        title: title,
+        body: body,
+        payload: payload,
         scheduledDate: scheduledDate,
         notificationDetails: const NotificationDetails(android: androidDetails),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
-      );
-      print(
-        "✅ Daily Reminder scheduled successfully in inexact battery-saver mode.",
       );
     }
   }

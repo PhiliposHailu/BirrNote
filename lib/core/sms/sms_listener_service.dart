@@ -43,7 +43,9 @@ class SmsListenerService {
     if (!_isListening) return;
     try {
       EasySmsReceiver.instance.stopListenIncomingSms();
-    } catch (_) {}
+    } catch (_) {
+      // Gracefully ignore stop failures on unsupported platforms
+    }
     _isListening = false;
   }
 

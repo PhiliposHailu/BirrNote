@@ -1,17 +1,17 @@
+import 'package:abushakir/abushakir.dart';
 import 'package:drift/drift.dart';
 import '../app_database.dart';
-import '../tables/expenses_table.dart';
 import '../dtos/category_sum.dart';
 import '../dtos/trend_bar_data.dart';
-import 'package:abushakir/abushakir.dart';
+import '../tables/expenses_table.dart';
 
 part 'expense_dao.g.dart';
 
 @DriftAccessor(tables: [Expenses])
 class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
-  ExpenseDao(AppDatabase db) : super(db);
+  ExpenseDao(super.db);
 
-  // 1. Live stream of expenses (reverses list to show newest at bottom)
+  // 1. Live stream of expenses
   Stream<List<Expense>> watchExpenses() {
     return select(expenses).watch();
   }
@@ -21,12 +21,20 @@ class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
     return into(expenses).insert(companion);
   }
 
-  // 3. Delete expense
+  // 3. Delete expense (atomic with linked amortizations)
   Future<int> deleteExpense(int id) async {
-    await (delete(
-      db.amortizations,
-    )..where((tbl) => tbl.expenseId.equals(id))).go();
-    return (delete(expenses)..where((tbl) => tbl.id.equals(id))).go();
+    return transaction(() async {
+      await (delete(
+        db.amortizations,
+      )..where((tbl) => tbl.expenseId.equals(id))).go();
+      return (delete(expenses)..where((tbl) => tbl.id.equals(id))).go();
+    });
+  }
+
+  Future<Expense?> getExpenseById(int id) {
+    return (select(
+      expenses,
+    )..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
   }
 
   // 3.5 Update expense
@@ -48,18 +56,25 @@ class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
     )..where((tbl) => tbl.txnRef.equals(txnRef))).getSingleOrNull();
   }
 
-  // 4. Pie Chart Query (Group by Category)
-  Stream<List<CategorySum>> watchTotalSpentByCategory({DateTime? startDate}) {
+  // 4. Pie Chart Query (Group by Category with optional start/end bounds)
+  Stream<List<CategorySum>> watchTotalSpentByCategory({
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
     String sql =
         'SELECT category, SUM(amount) as total FROM expenses WHERE is_pending_ai = 0';
-    List<Variable> variables = [];
+    final List<Variable> variables = [];
 
     if (startDate != null) {
       sql += ' AND date >= ?';
       variables.add(Variable.withDateTime(startDate));
     }
+    if (endDate != null) {
+      sql += ' AND date < ?';
+      variables.add(Variable.withDateTime(endDate));
+    }
 
-    sql += ' GROUP BY category';
+    sql += ' GROUP BY category ORDER BY total DESC';
 
     final query = customSelect(
       sql,
@@ -83,6 +98,7 @@ class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
   Stream<List<Expense>> watchExpensesByCategory(
     String categoryName, {
     DateTime? startDate,
+    DateTime? endDate,
   }) {
     var query = select(expenses)
       ..where(
@@ -93,6 +109,9 @@ class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
     if (startDate != null) {
       query = query..where((tbl) => tbl.date.isBiggerOrEqualValue(startDate));
     }
+    if (endDate != null) {
+      query = query..where((tbl) => tbl.date.isSmallerThanValue(endDate));
+    }
 
     query = query
       ..orderBy([
@@ -101,259 +120,348 @@ class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
     return query.watch();
   }
 
-  // 5. Weekly Daily Trends (Dart Native Grouping - Timezone Safe!)
-  Stream<List<TrendBarData>> watchWeeklyTrends({bool isEthiopian = false}) {
-    final limitDate = DateTime.now().subtract(const Duration(days: 6));
-    final startOfLimit = DateTime(
-      limitDate.year,
-      limitDate.month,
-      limitDate.day,
-    );
+  // Noon-safe Ethiopian calendar helpers
+  static EtDatetime _toEtNoon(DateTime date) {
+    final noon = DateTime(date.year, date.month, date.day, 12);
+    return EtDatetime.fromMillisecondsSinceEpoch(noon.millisecondsSinceEpoch);
+  }
 
-    return (select(expenses)..where(
-          (tbl) =>
-              tbl.isPendingAi.equals(false) &
-              tbl.date.isBiggerOrEqualValue(startOfLimit),
-        ))
+  static DateTime _fromEtToMidnight(EtDatetime et) {
+    final noon = DateTime.fromMillisecondsSinceEpoch(et.moment + 43200000);
+    return DateTime(noon.year, noon.month, noon.day);
+  }
+
+  static const List<String> _gregMonths = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  static const List<String> _etMonths = [
+    'Mesk',
+    'Tik',
+    'Hidar',
+    'Tahsas',
+    'Tir',
+    'Yakatit',
+    'Magabit',
+    'Miyazya',
+    'Ginbot',
+    'Sene',
+    'Hamle',
+    'Nehase',
+    'Pagume',
+  ];
+
+  // 5. Full-history Daily Trends (earliest expense up to today, capped safely at 180 days minimum for clean UX)
+  Stream<List<TrendBarData>> watchFullDailyTrends({bool isEthiopian = false}) {
+    return (select(expenses)
+          ..where((tbl) => tbl.isPendingAi.equals(false))
+          ..orderBy([(t) => OrderingTerm.asc(t.date)]))
         .watch()
         .map((rows) {
-          final weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+          final now = DateTime.now();
+          final todayMidnight = DateTime(now.year, now.month, now.day);
+          if (rows.isEmpty) {
+            return List.generate(7, (i) {
+              final d = todayMidnight.subtract(Duration(days: 6 - i));
+              return TrendBarData(
+                _formatDayLabel(d, isEthiopian: isEthiopian),
+                0.0,
+                periodStart: d,
+                periodEnd: d.add(const Duration(days: 1)),
+              );
+            });
+          }
+
+          final firstRow = rows.first.date;
+          final earliestMidnight = DateTime(
+            firstRow.year,
+            firstRow.month,
+            firstRow.day,
+          );
+          final capStart = todayMidnight.subtract(const Duration(days: 180));
+          final minSevenDays = todayMidnight.subtract(const Duration(days: 6));
+          DateTime startDay = earliestMidnight.isBefore(capStart)
+              ? capStart
+              : earliestMidnight;
+          if (startDay.isAfter(minSevenDays)) {
+            startDay = minSevenDays;
+          }
+
+          final Map<DateTime, double> dayTotals = {};
+          for (
+            var d = startDay;
+            !d.isAfter(todayMidnight);
+            d = d.add(const Duration(days: 1))
+          ) {
+            dayTotals[d] = 0.0;
+          }
+
+          for (final row in rows) {
+            final day = DateTime(row.date.year, row.date.month, row.date.day);
+            if (!day.isBefore(startDay) && !day.isAfter(todayMidnight)) {
+              dayTotals[day] = (dayTotals[day] ?? 0.0) + row.amount;
+            }
+          }
+
+          return dayTotals.entries.map((entry) {
+            return TrendBarData(
+              _formatDayLabel(entry.key, isEthiopian: isEthiopian),
+              entry.value,
+              periodStart: entry.key,
+              periodEnd: entry.key.add(const Duration(days: 1)),
+            );
+          }).toList();
+        });
+  }
+
+  String _formatDayLabel(DateTime d, {required bool isEthiopian}) {
+    if (isEthiopian) {
+      final et = _toEtNoon(d);
+      return '${_etMonths[et.month - 1]} ${et.day}';
+    }
+    return '${_gregMonths[d.month - 1]} ${d.day}';
+  }
+
+  // 6. Full-history Weekly Trends (Monday-anchored weeks from earliest expense up to current week)
+  Stream<List<TrendBarData>> watchFullWeeklyTrends({bool isEthiopian = false}) {
+    return (select(expenses)
+          ..where((tbl) => tbl.isPendingAi.equals(false))
+          ..orderBy([(t) => OrderingTerm.asc(t.date)]))
+        .watch()
+        .map((rows) {
+          final now = DateTime.now();
+          final todayMidnight = DateTime(now.year, now.month, now.day);
+          final currentWeekStart = todayMidnight.subtract(
+            Duration(days: todayMidnight.weekday - 1),
+          );
+
+          if (rows.isEmpty) {
+            return List.generate(4, (i) {
+              final ws = currentWeekStart.subtract(Duration(days: (3 - i) * 7));
+              return TrendBarData(
+                _formatDayLabel(ws, isEthiopian: isEthiopian),
+                0.0,
+                periodStart: ws,
+                periodEnd: ws.add(const Duration(days: 7)),
+              );
+            });
+          }
+
+          final firstRow = rows.first.date;
+          final earliestMidnight = DateTime(
+            firstRow.year,
+            firstRow.month,
+            firstRow.day,
+          );
+          final earliestWeekStart = earliestMidnight.subtract(
+            Duration(days: earliestMidnight.weekday - 1),
+          );
+          final minFourWeeks = currentWeekStart.subtract(
+            const Duration(days: 21),
+          );
+          final startWeek = earliestWeekStart.isBefore(minFourWeeks)
+              ? earliestWeekStart
+              : minFourWeeks;
+
+          final Map<DateTime, double> weekTotals = {};
+          for (
+            var w = startWeek;
+            !w.isAfter(currentWeekStart);
+            w = w.add(const Duration(days: 7))
+          ) {
+            weekTotals[w] = 0.0;
+          }
+
+          for (final row in rows) {
+            final day = DateTime(row.date.year, row.date.month, row.date.day);
+            final weekStart = day.subtract(Duration(days: day.weekday - 1));
+            if (weekTotals.containsKey(weekStart)) {
+              weekTotals[weekStart] = weekTotals[weekStart]! + row.amount;
+            }
+          }
+
+          return weekTotals.entries.map((entry) {
+            return TrendBarData(
+              _formatDayLabel(entry.key, isEthiopian: isEthiopian),
+              entry.value,
+              periodStart: entry.key,
+              periodEnd: entry.key.add(const Duration(days: 7)),
+            );
+          }).toList();
+        });
+  }
+
+  // 7. Full-history Monthly Trends (true calendar months from earliest expense to current month)
+  Stream<List<TrendBarData>> watchFullMonthlyTrends({
+    bool isEthiopian = false,
+  }) {
+    return (select(expenses)
+          ..where((tbl) => tbl.isPendingAi.equals(false))
+          ..orderBy([(t) => OrderingTerm.asc(t.date)]))
+        .watch()
+        .map((rows) {
           final now = DateTime.now();
 
-          final Map<String, double> trendMap = {};
-          for (int i = 6; i >= 0; i--) {
-            final date = now.subtract(Duration(days: i));
-            trendMap[weekdays[date.weekday % 7]] = 0.0;
-          }
-
-          for (final row in rows) {
-            final label = weekdays[row.date.weekday % 7];
-            if (trendMap.containsKey(label)) {
-              trendMap[label] = trendMap[label]! + row.amount;
-            }
-          }
-
-          return trendMap.entries
-              .map((entry) => TrendBarData(entry.key, entry.value))
-              .toList();
-        });
-  }
-
-  // 6. Monthly Weekly Trends (Dart Native Grouping - Timezone Safe!)
-  Stream<List<TrendBarData>> watchMonthlyTrends({bool isEthiopian = false}) {
-    final now = DateTime.now();
-    final nowMidnight = DateTime(now.year, now.month, now.day);
-
-    DateTime startOfLimit;
-    List<DateTime> weekStarts = [];
-
-    if (isEthiopian) {
-      final etNow = EtDatetime.fromMillisecondsSinceEpoch(
-        nowMidnight.millisecondsSinceEpoch,
-      );
-      weekStarts = [
-        DateTime.fromMillisecondsSinceEpoch(
-          EtDatetime(year: etNow.year, month: etNow.month, day: 22).moment,
-        ),
-        DateTime.fromMillisecondsSinceEpoch(
-          EtDatetime(year: etNow.year, month: etNow.month, day: 15).moment,
-        ),
-        DateTime.fromMillisecondsSinceEpoch(
-          EtDatetime(year: etNow.year, month: etNow.month, day: 8).moment,
-        ),
-        DateTime.fromMillisecondsSinceEpoch(
-          EtDatetime(year: etNow.year, month: etNow.month, day: 1).moment,
-        ),
-      ];
-      startOfLimit = weekStarts[3];
-    } else {
-      final week4Start = nowMidnight.subtract(Duration(days: now.weekday - 1));
-      weekStarts = [
-        week4Start,
-        week4Start.subtract(const Duration(days: 7)),
-        week4Start.subtract(const Duration(days: 14)),
-        week4Start.subtract(const Duration(days: 21)),
-      ];
-      startOfLimit = weekStarts[3];
-    }
-
-    return (select(expenses)..where(
-          (tbl) =>
-              tbl.isPendingAi.equals(false) &
-              tbl.date.isBiggerOrEqualValue(startOfLimit),
-        ))
-        .watch()
-        .map((rows) {
-          final Map<String, double> trendMap = {
-            'Week 1': 0.0,
-            'Week 2': 0.0,
-            'Week 3': 0.0,
-            'Week 4': 0.0,
-          };
-
-          for (final row in rows) {
-            if (!row.date.isBefore(weekStarts[0])) {
-              trendMap['Week 4'] = trendMap['Week 4']! + row.amount;
-            } else if (!row.date.isBefore(weekStarts[1])) {
-              trendMap['Week 3'] = trendMap['Week 3']! + row.amount;
-            } else if (!row.date.isBefore(weekStarts[2])) {
-              trendMap['Week 2'] = trendMap['Week 2']! + row.amount;
-            } else if (!row.date.isBefore(weekStarts[3])) {
-              trendMap['Week 1'] = trendMap['Week 1']! + row.amount;
-            }
-          }
-
-          return trendMap.entries
-              .map((entry) => TrendBarData(entry.key, entry.value))
-              .toList();
-        });
-  }
-
-  // 7. Quarterly Monthly Trends (Dart Native Grouping - Timezone Safe!)
-  Stream<List<TrendBarData>> watchQuarterlyTrends({bool isEthiopian = false}) {
-    final now = DateTime.now();
-    DateTime startOfLimit;
-    List<String> months = [];
-
-    if (isEthiopian) {
-      final etNow = EtDatetime.fromMillisecondsSinceEpoch(
-        now.millisecondsSinceEpoch,
-      );
-      int startMonth = etNow.month - 2;
-      int startYear = etNow.year;
-      if (startMonth <= 0) {
-        startMonth += 13;
-        startYear -= 1;
-      }
-      startOfLimit = DateTime.fromMillisecondsSinceEpoch(
-        EtDatetime(year: startYear, month: startMonth, day: 1).moment,
-      );
-      months = [
-        'Mesk',
-        'Tik',
-        'Hidar',
-        'Tahsas',
-        'Tir',
-        'Yakatit',
-        'Magabit',
-        'Miyazya',
-        'Ginbot',
-        'Sene',
-        'Hamle',
-        'Nehase',
-        'Pagume',
-      ];
-    } else {
-      startOfLimit = DateTime(now.year, now.month - 2, 1);
-      months = [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec',
-      ];
-    }
-
-    return (select(expenses)..where(
-          (tbl) =>
-              tbl.isPendingAi.equals(false) &
-              tbl.date.isBiggerOrEqualValue(startOfLimit),
-        ))
-        .watch()
-        .map((rows) {
-          final Map<String, double> trendMap = {};
-
           if (isEthiopian) {
-            final etNow = EtDatetime.fromMillisecondsSinceEpoch(
-              now.millisecondsSinceEpoch,
-            );
-            for (int i = 2; i >= 0; i--) {
-              int m = etNow.month - i;
-              if (m <= 0) m += 13;
-              trendMap[months[m - 1]] = 0.0;
+            final etNow = _toEtNoon(now);
+            final currentKey = etNow.year * 13 + (etNow.month - 1);
+            int startKey = currentKey - 2;
+
+            if (rows.isNotEmpty) {
+              final etFirst = _toEtNoon(rows.first.date);
+              final firstKey = etFirst.year * 13 + (etFirst.month - 1);
+              if (firstKey < startKey) startKey = firstKey;
+            }
+
+            final Map<int, double> monthTotals = {};
+            for (int k = startKey; k <= currentKey; k++) {
+              monthTotals[k] = 0.0;
             }
             for (final row in rows) {
-              final etDate = EtDatetime.fromMillisecondsSinceEpoch(
-                row.date.millisecondsSinceEpoch,
+              final etRow = _toEtNoon(row.date);
+              final k = etRow.year * 13 + (etRow.month - 1);
+              if (monthTotals.containsKey(k)) {
+                monthTotals[k] = monthTotals[k]! + row.amount;
+              }
+            }
+
+            return monthTotals.entries.map((entry) {
+              final year = entry.key ~/ 13;
+              final month = (entry.key % 13) + 1;
+              final pStart = _fromEtToMidnight(
+                EtDatetime(year: year, month: month, day: 1),
               );
-              final label = months[etDate.month - 1];
-              if (trendMap.containsKey(label)) {
-                trendMap[label] = trendMap[label]! + row.amount;
-              }
-            }
+              final pEnd = month == 13
+                  ? _fromEtToMidnight(
+                      EtDatetime(year: year + 1, month: 1, day: 1),
+                    )
+                  : _fromEtToMidnight(
+                      EtDatetime(year: year, month: month + 1, day: 1),
+                    );
+              final shortYr = (year % 100).toString().padLeft(2, '0');
+              return TrendBarData(
+                "${_etMonths[month - 1]} '$shortYr",
+                entry.value,
+                periodStart: pStart,
+                periodEnd: pEnd,
+              );
+            }).toList();
           } else {
-            for (int i = 2; i >= 0; i--) {
-              final monthDate = DateTime(now.year, now.month - i, 1);
-              final label = months[monthDate.month - 1];
-              trendMap[label] = 0.0;
+            final currentKey = now.year * 12 + (now.month - 1);
+            int startKey = currentKey - 2;
+
+            if (rows.isNotEmpty) {
+              final first = rows.first.date;
+              final firstKey = first.year * 12 + (first.month - 1);
+              if (firstKey < startKey) startKey = firstKey;
+            }
+
+            final Map<int, double> monthTotals = {};
+            for (int k = startKey; k <= currentKey; k++) {
+              monthTotals[k] = 0.0;
             }
             for (final row in rows) {
-              final label = months[row.date.month - 1];
-              if (trendMap.containsKey(label)) {
-                trendMap[label] = trendMap[label]! + row.amount;
+              final k = row.date.year * 12 + (row.date.month - 1);
+              if (monthTotals.containsKey(k)) {
+                monthTotals[k] = monthTotals[k]! + row.amount;
               }
             }
+
+            return monthTotals.entries.map((entry) {
+              final year = entry.key ~/ 12;
+              final month = (entry.key % 12) + 1;
+              final pStart = DateTime(year, month, 1);
+              final pEnd = DateTime(year, month + 1, 1);
+              final shortYr = (year % 100).toString().padLeft(2, '0');
+              return TrendBarData(
+                "${_gregMonths[month - 1]} '$shortYr",
+                entry.value,
+                periodStart: pStart,
+                periodEnd: pEnd,
+              );
+            }).toList();
           }
-          return trendMap.entries
-              .map((entry) => TrendBarData(entry.key, entry.value))
-              .toList();
         });
   }
 
-  // 7.5 Yearly Trends (All Time)
-  Stream<List<TrendBarData>> watchYearlyTrends({bool isEthiopian = false}) {
-    return (select(
-      expenses,
-    )..where((tbl) => tbl.isPendingAi.equals(false))).watch().map((rows) {
-      final Map<String, double> trendMap = {};
-      final now = DateTime.now();
+  // 7.5 Full-history Yearly Trends
+  Stream<List<TrendBarData>> watchFullYearlyTrends({bool isEthiopian = false}) {
+    return (select(expenses)
+          ..where((tbl) => tbl.isPendingAi.equals(false))
+          ..orderBy([(t) => OrderingTerm.asc(t.date)]))
+        .watch()
+        .map((rows) {
+          final now = DateTime.now();
+          final currentYear = isEthiopian ? _toEtNoon(now).year : now.year;
+          int startYear = currentYear - 2;
 
-      if (isEthiopian) {
-        final etNow = EtDatetime.fromMillisecondsSinceEpoch(
-          now.millisecondsSinceEpoch,
-        );
-        for (int i = 2; i >= 0; i--) {
-          trendMap[(etNow.year - i).toString()] = 0.0;
-        }
-        for (final row in rows) {
-          final etDate = EtDatetime.fromMillisecondsSinceEpoch(
-            row.date.millisecondsSinceEpoch,
-          );
-          final label = etDate.year.toString();
-          trendMap[label] = (trendMap[label] ?? 0.0) + row.amount;
-        }
-      } else {
-        for (int i = 2; i >= 0; i--) {
-          trendMap[(now.year - i).toString()] = 0.0;
-        }
-        for (final row in rows) {
-          final label = row.date.year.toString();
-          trendMap[label] = (trendMap[label] ?? 0.0) + row.amount;
-        }
-      }
+          if (rows.isNotEmpty) {
+            final firstYear = isEthiopian
+                ? _toEtNoon(rows.first.date).year
+                : rows.first.date.year;
+            if (firstYear < startYear) startYear = firstYear;
+          }
 
-      final sortedKeys = trendMap.keys.toList()..sort();
-      return sortedKeys.map((k) => TrendBarData(k, trendMap[k]!)).toList();
-    });
+          final Map<int, double> yearTotals = {};
+          for (int y = startYear; y <= currentYear; y++) {
+            yearTotals[y] = 0.0;
+          }
+
+          for (final row in rows) {
+            final y = isEthiopian ? _toEtNoon(row.date).year : row.date.year;
+            if (yearTotals.containsKey(y)) {
+              yearTotals[y] = yearTotals[y]! + row.amount;
+            }
+          }
+
+          return yearTotals.entries.map((entry) {
+            final y = entry.key;
+            final pStart = isEthiopian
+                ? _fromEtToMidnight(EtDatetime(year: y, month: 1, day: 1))
+                : DateTime(y, 1, 1);
+            final pEnd = isEthiopian
+                ? _fromEtToMidnight(EtDatetime(year: y + 1, month: 1, day: 1))
+                : DateTime(y + 1, 1, 1);
+            return TrendBarData(
+              y.toString(),
+              entry.value,
+              periodStart: pStart,
+              periodEnd: pEnd,
+            );
+          }).toList();
+        });
   }
 
-  // A direct, one-shot Future query (Bypasses lazy-loaded streams!)
+  // Retained legacy aliases delegating to full-history methods
+  Stream<List<TrendBarData>> watchWeeklyTrends({bool isEthiopian = false}) =>
+      watchFullDailyTrends(isEthiopian: isEthiopian);
+
+  Stream<List<TrendBarData>> watchMonthlyTrends({bool isEthiopian = false}) =>
+      watchFullWeeklyTrends(isEthiopian: isEthiopian);
+
+  Stream<List<TrendBarData>> watchQuarterlyTrends({bool isEthiopian = false}) =>
+      watchFullMonthlyTrends(isEthiopian: isEthiopian);
+
+  Stream<List<TrendBarData>> watchYearlyTrends({bool isEthiopian = false}) =>
+      watchFullYearlyTrends(isEthiopian: isEthiopian);
+
   Future<List<CategorySum>> getCategoryTotals() async {
     final query = customSelect(
       'SELECT category, SUM(amount) as total FROM expenses WHERE is_pending_ai = 0 GROUP BY category',
       readsFrom: {expenses},
     );
-
-    // .get() is a one-shot Future request instead of a live .watch() stream!
     final rows = await query.get();
-
     return rows
         .map(
           (row) => CategorySum(
@@ -364,18 +472,15 @@ class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
         .toList();
   }
 
-  // 5. NEW: Live stream of TODAY'S expenses only (00:00:00 to 23:59:59)
   Stream<List<Expense>> watchTodaysExpenses() {
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day);
     final end = DateTime(now.year, now.month, now.day, 23, 59, 59);
-
     return (select(
       expenses,
     )..where((tbl) => tbl.date.isBetweenValues(start, end))).watch();
   }
 
-  // 6. NEW: Live stream of expenses for any SPECIFIC date (for our History Page)
   Stream<List<Expense>> watchExpensesForDate(DateTime selectedDate) {
     final start = DateTime(
       selectedDate.year,
@@ -390,18 +495,14 @@ class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
       59,
       59,
     );
-
     return (select(
       expenses,
     )..where((tbl) => tbl.date.isBetweenValues(start, end))).watch();
   }
 
-  // 8. NEW: One-shot query to fetch the entire active Quarter of transactions
   Future<List<Expense>> getExpensesForLastQuarter() {
     final now = DateTime.now();
-    // Align with the true calendar shifting used by the charts
     final limitDate = DateTime(now.year, now.month - 2, 1);
-
     return (select(expenses)
           ..where(
             (tbl) =>

@@ -4,10 +4,15 @@ import 'daos/expense_dao.dart';
 import 'daos/category_dao.dart';
 import 'daos/budget_dao.dart';
 import 'daos/amortization_dao.dart';
+import 'daos/weekly_routine_dao.dart';
 
 // 1. The Core Database Connection Provider
 final databaseProvider = Provider<AppDatabase>((ref) {
-  return AppDatabase();
+  final db = AppDatabase();
+  ref.onDispose(() {
+    db.close();
+  });
+  return db;
 });
 
 // 2. EXPOSE THE EXPENSE REPOSITORY
@@ -34,7 +39,13 @@ final amortizationDaoProvider = Provider<AmortizationDao>((ref) {
   return db.amortizationDao;
 });
 
-// 6. ALL AMORTIZATIONS STREAM
+// 6. EXPOSE THE WEEKLY ROUTINE REPOSITORY
+final weeklyRoutineDaoProvider = Provider<WeeklyRoutineDao>((ref) {
+  final db = ref.watch(databaseProvider);
+  return db.weeklyRoutineDao;
+});
+
+// 7. ALL AMORTIZATIONS STREAM
 final allAmortizationsStreamProvider = StreamProvider<List<Amortization>>((
   ref,
 ) {

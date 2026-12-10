@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/database/daos/category_dao.dart';
@@ -20,7 +21,9 @@ class CategoryManager {
     try {
       await categoryDao.addCategoryOption(cleanedName);
     } catch (e) {
-      print("Error adding category: $e");
+      if (kDebugMode) {
+        debugPrint('Error adding category (${e.runtimeType})');
+      }
     }
   }
 

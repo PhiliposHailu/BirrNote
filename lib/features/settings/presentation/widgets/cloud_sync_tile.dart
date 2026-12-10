@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import '../../data/cloud_sync_service.dart';
 import '../../../../core/utils/locale_provider.dart';
+import '../../data/cloud_sync_service.dart';
 
 class CloudSyncTile extends ConsumerWidget {
   const CloudSyncTile({super.key});
@@ -21,15 +21,27 @@ class CloudSyncTile extends ConsumerWidget {
     final isLoggedIn = authService.currentUser != null;
 
     return ListTile(
-      leading: const Icon(Icons.cloud_sync_outlined, size: 28),
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: Colors.lightBlue.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Icon(
+          Icons.cloud_sync_outlined,
+          color: Colors.lightBlue,
+          size: 22,
+        ),
+      ),
       title: Text(
         ref.watch(trProvider('google_sync')),
         style: const TextStyle(fontWeight: FontWeight.bold),
       ),
       subtitle: Text(
         isLoggedIn
-            ? 'Logged in as ${authService.currentUser!.email}'
-            : 'Backup or restore your data securely',
+            ? '${ref.watch(trProvider('logged_in_as'))} ${authService.currentUser!.email}'
+            : ref.watch(trProvider('cloud_sync_subtitle')),
       ),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => _showSyncSheet(context, ref),
@@ -37,9 +49,6 @@ class CloudSyncTile extends ConsumerWidget {
   }
 }
 
-// ----------------------------------------------------------------------
-// PRIVATE WIDGET: The sliding sheet containing the sync operations
-// ----------------------------------------------------------------------
 class _CloudSyncSheet extends ConsumerStatefulWidget {
   const _CloudSyncSheet();
 
@@ -54,13 +63,13 @@ class _CloudSyncSheetState extends ConsumerState<_CloudSyncSheet> {
   @override
   void initState() {
     super.initState();
-    // Read the current login status when the sheet opens
     _user = ref.read(cloudSyncProvider).currentUser;
   }
 
   Future<void> _handleSignIn() async {
     setState(() => _isLoading = true);
     final account = await ref.read(cloudSyncProvider).signIn();
+    if (!mounted) return;
     setState(() {
       _user = account;
       _isLoading = false;
@@ -69,6 +78,7 @@ class _CloudSyncSheetState extends ConsumerState<_CloudSyncSheet> {
 
   Future<void> _handleSignOut() async {
     await ref.read(cloudSyncProvider).signOut();
+    if (!mounted) return;
     setState(() {
       _user = null;
     });
@@ -77,6 +87,7 @@ class _CloudSyncSheetState extends ConsumerState<_CloudSyncSheet> {
   @override
   Widget build(BuildContext context) {
     final isLoggedIn = _user != null;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
       padding: const EdgeInsets.all(24.0),
@@ -85,32 +96,33 @@ class _CloudSyncSheetState extends ConsumerState<_CloudSyncSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Google Drive Cloud Sync',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            Text(
+              ref.watch(trProvider('google_drive_sync_title')),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Backup or restore your BirrNote database. All backups are stored privately in your hidden Google Drive App Data folder.',
-              style: TextStyle(color: Colors.grey, fontSize: 13),
+            Text(
+              ref.watch(trProvider('google_drive_sync_desc')),
+              style: TextStyle(
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 13,
+              ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 28),
 
             if (_isLoading)
               const Center(child: CircularProgressIndicator())
             else if (!isLoggedIn)
-              // --- STATE A: LOGGED OUT (Show Sign In) ---
               FilledButton.icon(
                 icon: const Icon(Icons.login),
-                label: const Text('Sign in with Google'),
+                label: Text(ref.watch(trProvider('sign_in_google'))),
                 onPressed: _handleSignIn,
               )
             else ...[
-              // --- STATE B: LOGGED IN (Show Backup & Restore) ---
               Text(
-                'Connected Account: ${_user!.email}',
+                '${ref.watch(trProvider('connected_account'))} ${_user!.email}',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
@@ -120,30 +132,30 @@ class _CloudSyncSheetState extends ConsumerState<_CloudSyncSheet> {
               const SizedBox(height: 24),
               Row(
                 children: [
-                  // BACKUP BUTTON
                   Expanded(
                     child: FilledButton.icon(
                       icon: const Icon(Icons.cloud_upload),
-                      label: const Text('Backup'),
+                      label: Text(ref.watch(trProvider('backup'))),
                       onPressed: () async {
                         final messenger = ScaffoldMessenger.of(context);
-                        Navigator.pop(context); // Close sheet
-                        messenger.showSnackBar(
-                          const SnackBar(
-                            content: Text('Starting cloud backup...'),
-                          ),
+                        final sync = ref.read(cloudSyncProvider);
+                        final startedText = ref.read(
+                          trProvider('backup_started'),
                         );
-                        final success = await ref
-                            .read(cloudSyncProvider)
-                            .backupDatabase();
-
+                        final successText = ref.read(
+                          trProvider('backup_success'),
+                        );
+                        final failedText = ref.read(
+                          trProvider('backup_failed'),
+                        );
+                        Navigator.pop(context);
+                        messenger.showSnackBar(
+                          SnackBar(content: Text(startedText)),
+                        );
+                        final success = await sync.backupDatabase();
                         messenger.showSnackBar(
                           SnackBar(
-                            content: Text(
-                              success
-                                  ? 'Backup Successful! 🚀'
-                                  : 'Backup failed.',
-                            ),
+                            content: Text(success ? successText : failedText),
                             backgroundColor: success
                                 ? Colors.green
                                 : Colors.red,
@@ -153,30 +165,30 @@ class _CloudSyncSheetState extends ConsumerState<_CloudSyncSheet> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  // RESTORE BUTTON
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.cloud_download),
-                      label: const Text('Restore'),
+                      label: Text(ref.watch(trProvider('restore'))),
                       onPressed: () async {
                         final messenger = ScaffoldMessenger.of(context);
-                        Navigator.pop(context); // Close sheet
-                        messenger.showSnackBar(
-                          const SnackBar(
-                            content: Text('Starting cloud restore...'),
-                          ),
+                        final sync = ref.read(cloudSyncProvider);
+                        final startedText = ref.read(
+                          trProvider('restore_started'),
                         );
-                        final success = await ref
-                            .read(cloudSyncProvider)
-                            .restoreDatabase();
-
+                        final successText = ref.read(
+                          trProvider('restore_success'),
+                        );
+                        final failedText = ref.read(
+                          trProvider('restore_failed'),
+                        );
+                        Navigator.pop(context);
+                        messenger.showSnackBar(
+                          SnackBar(content: Text(startedText)),
+                        );
+                        final success = await sync.restoreDatabase();
                         messenger.showSnackBar(
                           SnackBar(
-                            content: Text(
-                              success
-                                  ? 'Restore Successful! Restart app. 🎉'
-                                  : 'Restore failed.',
-                            ),
+                            content: Text(success ? successText : failedText),
                             backgroundColor: success
                                 ? Colors.green
                                 : Colors.red,
@@ -190,13 +202,13 @@ class _CloudSyncSheetState extends ConsumerState<_CloudSyncSheet> {
               const SizedBox(height: 16),
               TextButton(
                 onPressed: _handleSignOut,
-                child: const Text(
-                  'Sign Out',
-                  style: TextStyle(color: Colors.red),
+                child: Text(
+                  ref.watch(trProvider('sign_out')),
+                  style: TextStyle(color: colorScheme.error),
                 ),
               ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
           ],
         ),
       ),

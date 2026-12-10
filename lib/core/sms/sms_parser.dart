@@ -49,6 +49,9 @@ class SmsParser {
 
     // Guard: ignore incoming deposits/credits (income is not tracked as an expense)
     if (lower.contains('credited with') ||
+        lower.contains('credited by') ||
+        lower.contains('credited etb') ||
+        lower.contains('been credited') ||
         lower.contains('you have received') ||
         lower.contains('received etb') ||
         lower.contains('deposited')) {
@@ -209,6 +212,10 @@ class SmsParser {
     return cleaned;
   }
 
+  static bool _hasWord(String text, String keyword) {
+    return RegExp('\\b${RegExp.escape(keyword)}\\b').hasMatch(text);
+  }
+
   // ---------------------------------------------------------------------------
   // SMART CATEGORY SUGGESTER
   // ---------------------------------------------------------------------------
@@ -216,65 +223,65 @@ class SmsParser {
     final combined = '$merchant $fullText'.toLowerCase();
 
     // 1. Food & Drinks
-    if (combined.contains('cafe') ||
-        combined.contains('coffee') ||
-        combined.contains('tomoca') ||
-        combined.contains('kaldis') ||
-        combined.contains('restaurant') ||
-        combined.contains('burger') ||
-        combined.contains('pizza') ||
-        combined.contains('bar') ||
-        combined.contains('lounge') ||
-        combined.contains('pastry') ||
-        combined.contains('bakery') ||
-        combined.contains('lunch') ||
-        combined.contains('dinner') ||
-        combined.contains('breakfast') ||
-        combined.contains('juice') ||
-        combined.contains('hotel')) {
+    if (_hasWord(combined, 'cafe') ||
+        _hasWord(combined, 'coffee') ||
+        _hasWord(combined, 'tomoca') ||
+        _hasWord(combined, 'kaldis') ||
+        _hasWord(combined, 'restaurant') ||
+        _hasWord(combined, 'burger') ||
+        _hasWord(combined, 'pizza') ||
+        _hasWord(combined, 'bar') ||
+        _hasWord(combined, 'lounge') ||
+        _hasWord(combined, 'pastry') ||
+        _hasWord(combined, 'bakery') ||
+        _hasWord(combined, 'lunch') ||
+        _hasWord(combined, 'dinner') ||
+        _hasWord(combined, 'breakfast') ||
+        _hasWord(combined, 'juice') ||
+        _hasWord(combined, 'hotel')) {
       return 'Food & Drinks';
     }
 
     // 2. Transport
-    if (combined.contains('ride') ||
-        combined.contains('feres') ||
-        combined.contains('taxi') ||
-        combined.contains('fuel') ||
-        combined.contains('total') ||
-        combined.contains('oil') ||
-        combined.contains('nog') ||
-        combined.contains('gas') ||
-        combined.contains('transport') ||
-        combined.contains('bus') ||
-        combined.contains('train') ||
-        combined.contains('airlines')) {
+    if (_hasWord(combined, 'ride') ||
+        _hasWord(combined, 'feres') ||
+        _hasWord(combined, 'taxi') ||
+        _hasWord(combined, 'fuel') ||
+        _hasWord(combined, 'total') ||
+        _hasWord(combined, 'oil') ||
+        _hasWord(combined, 'nog') ||
+        _hasWord(combined, 'gas') ||
+        _hasWord(combined, 'transport') ||
+        _hasWord(combined, 'bus') ||
+        _hasWord(combined, 'train') ||
+        _hasWord(combined, 'airlines')) {
       return 'Transport';
     }
 
     // 3. Bills & Utilities
     if (combined.contains('electric') ||
-        combined.contains('water') ||
-        combined.contains('internet') ||
+        _hasWord(combined, 'water') ||
+        _hasWord(combined, 'internet') ||
         combined.contains('telecom') ||
-        combined.contains('airtime') ||
-        combined.contains('package') ||
-        combined.contains('dstv') ||
-        combined.contains('canal') ||
-        combined.contains('rent') ||
+        _hasWord(combined, 'airtime') ||
+        _hasWord(combined, 'package') ||
+        _hasWord(combined, 'dstv') ||
+        _hasWord(combined, 'canal') ||
+        _hasWord(combined, 'rent') ||
         combined.contains('utility')) {
       return 'Bills';
     }
 
     // 4. Shopping
     if (combined.contains('supermarket') ||
-        combined.contains('market') ||
-        combined.contains('mall') ||
-        combined.contains('mart') ||
-        combined.contains('store') ||
-        combined.contains('shop') ||
-        combined.contains('boutique') ||
-        combined.contains('pharmacy') ||
-        combined.contains('clothes')) {
+        _hasWord(combined, 'market') ||
+        _hasWord(combined, 'mall') ||
+        _hasWord(combined, 'mart') ||
+        _hasWord(combined, 'store') ||
+        _hasWord(combined, 'shop') ||
+        _hasWord(combined, 'boutique') ||
+        _hasWord(combined, 'pharmacy') ||
+        _hasWord(combined, 'clothes')) {
       return 'Shopping';
     }
 

@@ -1567,6 +1567,1050 @@ class AmortizationsCompanion extends UpdateCompanion<Amortization> {
   }
 }
 
+class $WeeklyRoutineItemsTable extends WeeklyRoutineItems
+    with TableInfo<$WeeklyRoutineItemsTable, WeeklyRoutineItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WeeklyRoutineItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 120,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('Others'),
+  );
+  static const VerificationMeta _daysMaskMeta = const VerificationMeta(
+    'daysMask',
+  );
+  @override
+  late final GeneratedColumn<int> daysMask = GeneratedColumn<int>(
+    'days_mask',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(127),
+  );
+  static const VerificationMeta _isEnabledMeta = const VerificationMeta(
+    'isEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> isEnabled = GeneratedColumn<bool>(
+    'is_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    amount,
+    category,
+    daysMask,
+    isEnabled,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'weekly_routine_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WeeklyRoutineItem> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    }
+    if (data.containsKey('days_mask')) {
+      context.handle(
+        _daysMaskMeta,
+        daysMask.isAcceptableOrUnknown(data['days_mask']!, _daysMaskMeta),
+      );
+    }
+    if (data.containsKey('is_enabled')) {
+      context.handle(
+        _isEnabledMeta,
+        isEnabled.isAcceptableOrUnknown(data['is_enabled']!, _isEnabledMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  WeeklyRoutineItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WeeklyRoutineItem(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}amount'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+      daysMask: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}days_mask'],
+      )!,
+      isEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_enabled'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $WeeklyRoutineItemsTable createAlias(String alias) {
+    return $WeeklyRoutineItemsTable(attachedDatabase, alias);
+  }
+}
+
+class WeeklyRoutineItem extends DataClass
+    implements Insertable<WeeklyRoutineItem> {
+  final int id;
+  final String title;
+  final double amount;
+  final String category;
+  final int daysMask;
+  final bool isEnabled;
+  final DateTime createdAt;
+  const WeeklyRoutineItem({
+    required this.id,
+    required this.title,
+    required this.amount,
+    required this.category,
+    required this.daysMask,
+    required this.isEnabled,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['title'] = Variable<String>(title);
+    map['amount'] = Variable<double>(amount);
+    map['category'] = Variable<String>(category);
+    map['days_mask'] = Variable<int>(daysMask);
+    map['is_enabled'] = Variable<bool>(isEnabled);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  WeeklyRoutineItemsCompanion toCompanion(bool nullToAbsent) {
+    return WeeklyRoutineItemsCompanion(
+      id: Value(id),
+      title: Value(title),
+      amount: Value(amount),
+      category: Value(category),
+      daysMask: Value(daysMask),
+      isEnabled: Value(isEnabled),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory WeeklyRoutineItem.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WeeklyRoutineItem(
+      id: serializer.fromJson<int>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      amount: serializer.fromJson<double>(json['amount']),
+      category: serializer.fromJson<String>(json['category']),
+      daysMask: serializer.fromJson<int>(json['daysMask']),
+      isEnabled: serializer.fromJson<bool>(json['isEnabled']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'title': serializer.toJson<String>(title),
+      'amount': serializer.toJson<double>(amount),
+      'category': serializer.toJson<String>(category),
+      'daysMask': serializer.toJson<int>(daysMask),
+      'isEnabled': serializer.toJson<bool>(isEnabled),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  WeeklyRoutineItem copyWith({
+    int? id,
+    String? title,
+    double? amount,
+    String? category,
+    int? daysMask,
+    bool? isEnabled,
+    DateTime? createdAt,
+  }) => WeeklyRoutineItem(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    amount: amount ?? this.amount,
+    category: category ?? this.category,
+    daysMask: daysMask ?? this.daysMask,
+    isEnabled: isEnabled ?? this.isEnabled,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  WeeklyRoutineItem copyWithCompanion(WeeklyRoutineItemsCompanion data) {
+    return WeeklyRoutineItem(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      category: data.category.present ? data.category.value : this.category,
+      daysMask: data.daysMask.present ? data.daysMask.value : this.daysMask,
+      isEnabled: data.isEnabled.present ? data.isEnabled.value : this.isEnabled,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WeeklyRoutineItem(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('amount: $amount, ')
+          ..write('category: $category, ')
+          ..write('daysMask: $daysMask, ')
+          ..write('isEnabled: $isEnabled, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, title, amount, category, daysMask, isEnabled, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WeeklyRoutineItem &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.amount == this.amount &&
+          other.category == this.category &&
+          other.daysMask == this.daysMask &&
+          other.isEnabled == this.isEnabled &&
+          other.createdAt == this.createdAt);
+}
+
+class WeeklyRoutineItemsCompanion extends UpdateCompanion<WeeklyRoutineItem> {
+  final Value<int> id;
+  final Value<String> title;
+  final Value<double> amount;
+  final Value<String> category;
+  final Value<int> daysMask;
+  final Value<bool> isEnabled;
+  final Value<DateTime> createdAt;
+  const WeeklyRoutineItemsCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.category = const Value.absent(),
+    this.daysMask = const Value.absent(),
+    this.isEnabled = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  WeeklyRoutineItemsCompanion.insert({
+    this.id = const Value.absent(),
+    required String title,
+    required double amount,
+    this.category = const Value.absent(),
+    this.daysMask = const Value.absent(),
+    this.isEnabled = const Value.absent(),
+    required DateTime createdAt,
+  }) : title = Value(title),
+       amount = Value(amount),
+       createdAt = Value(createdAt);
+  static Insertable<WeeklyRoutineItem> custom({
+    Expression<int>? id,
+    Expression<String>? title,
+    Expression<double>? amount,
+    Expression<String>? category,
+    Expression<int>? daysMask,
+    Expression<bool>? isEnabled,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (amount != null) 'amount': amount,
+      if (category != null) 'category': category,
+      if (daysMask != null) 'days_mask': daysMask,
+      if (isEnabled != null) 'is_enabled': isEnabled,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  WeeklyRoutineItemsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? title,
+    Value<double>? amount,
+    Value<String>? category,
+    Value<int>? daysMask,
+    Value<bool>? isEnabled,
+    Value<DateTime>? createdAt,
+  }) {
+    return WeeklyRoutineItemsCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      amount: amount ?? this.amount,
+      category: category ?? this.category,
+      daysMask: daysMask ?? this.daysMask,
+      isEnabled: isEnabled ?? this.isEnabled,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (daysMask.present) {
+      map['days_mask'] = Variable<int>(daysMask.value);
+    }
+    if (isEnabled.present) {
+      map['is_enabled'] = Variable<bool>(isEnabled.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WeeklyRoutineItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('amount: $amount, ')
+          ..write('category: $category, ')
+          ..write('daysMask: $daysMask, ')
+          ..write('isEnabled: $isEnabled, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $RoutineOccurrencesTable extends RoutineOccurrences
+    with TableInfo<$RoutineOccurrencesTable, RoutineOccurrence> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RoutineOccurrencesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _routineItemIdMeta = const VerificationMeta(
+    'routineItemId',
+  );
+  @override
+  late final GeneratedColumn<int> routineItemId = GeneratedColumn<int>(
+    'routine_item_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES weekly_routine_items (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _occurrenceDateMeta = const VerificationMeta(
+    'occurrenceDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> occurrenceDate =
+      GeneratedColumn<DateTime>(
+        'occurrence_date',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _plannedTitleMeta = const VerificationMeta(
+    'plannedTitle',
+  );
+  @override
+  late final GeneratedColumn<String> plannedTitle = GeneratedColumn<String>(
+    'planned_title',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 120,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _plannedAmountMeta = const VerificationMeta(
+    'plannedAmount',
+  );
+  @override
+  late final GeneratedColumn<double> plannedAmount = GeneratedColumn<double>(
+    'planned_amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _plannedCategoryMeta = const VerificationMeta(
+    'plannedCategory',
+  );
+  @override
+  late final GeneratedColumn<String> plannedCategory = GeneratedColumn<String>(
+    'planned_category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('Others'),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _loggedExpenseIdMeta = const VerificationMeta(
+    'loggedExpenseId',
+  );
+  @override
+  late final GeneratedColumn<int> loggedExpenseId = GeneratedColumn<int>(
+    'logged_expense_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES expenses (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _resolvedAtMeta = const VerificationMeta(
+    'resolvedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> resolvedAt = GeneratedColumn<DateTime>(
+    'resolved_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    routineItemId,
+    occurrenceDate,
+    plannedTitle,
+    plannedAmount,
+    plannedCategory,
+    status,
+    loggedExpenseId,
+    resolvedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'routine_occurrences';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RoutineOccurrence> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('routine_item_id')) {
+      context.handle(
+        _routineItemIdMeta,
+        routineItemId.isAcceptableOrUnknown(
+          data['routine_item_id']!,
+          _routineItemIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('occurrence_date')) {
+      context.handle(
+        _occurrenceDateMeta,
+        occurrenceDate.isAcceptableOrUnknown(
+          data['occurrence_date']!,
+          _occurrenceDateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_occurrenceDateMeta);
+    }
+    if (data.containsKey('planned_title')) {
+      context.handle(
+        _plannedTitleMeta,
+        plannedTitle.isAcceptableOrUnknown(
+          data['planned_title']!,
+          _plannedTitleMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_plannedTitleMeta);
+    }
+    if (data.containsKey('planned_amount')) {
+      context.handle(
+        _plannedAmountMeta,
+        plannedAmount.isAcceptableOrUnknown(
+          data['planned_amount']!,
+          _plannedAmountMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_plannedAmountMeta);
+    }
+    if (data.containsKey('planned_category')) {
+      context.handle(
+        _plannedCategoryMeta,
+        plannedCategory.isAcceptableOrUnknown(
+          data['planned_category']!,
+          _plannedCategoryMeta,
+        ),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('logged_expense_id')) {
+      context.handle(
+        _loggedExpenseIdMeta,
+        loggedExpenseId.isAcceptableOrUnknown(
+          data['logged_expense_id']!,
+          _loggedExpenseIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('resolved_at')) {
+      context.handle(
+        _resolvedAtMeta,
+        resolvedAt.isAcceptableOrUnknown(data['resolved_at']!, _resolvedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {routineItemId, occurrenceDate},
+  ];
+  @override
+  RoutineOccurrence map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RoutineOccurrence(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      routineItemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}routine_item_id'],
+      ),
+      occurrenceDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}occurrence_date'],
+      )!,
+      plannedTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}planned_title'],
+      )!,
+      plannedAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}planned_amount'],
+      )!,
+      plannedCategory: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}planned_category'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      loggedExpenseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}logged_expense_id'],
+      ),
+      resolvedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}resolved_at'],
+      ),
+    );
+  }
+
+  @override
+  $RoutineOccurrencesTable createAlias(String alias) {
+    return $RoutineOccurrencesTable(attachedDatabase, alias);
+  }
+}
+
+class RoutineOccurrence extends DataClass
+    implements Insertable<RoutineOccurrence> {
+  final int id;
+  final int? routineItemId;
+  final DateTime occurrenceDate;
+  final String plannedTitle;
+  final double plannedAmount;
+  final String plannedCategory;
+  final String status;
+  final int? loggedExpenseId;
+  final DateTime? resolvedAt;
+  const RoutineOccurrence({
+    required this.id,
+    this.routineItemId,
+    required this.occurrenceDate,
+    required this.plannedTitle,
+    required this.plannedAmount,
+    required this.plannedCategory,
+    required this.status,
+    this.loggedExpenseId,
+    this.resolvedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || routineItemId != null) {
+      map['routine_item_id'] = Variable<int>(routineItemId);
+    }
+    map['occurrence_date'] = Variable<DateTime>(occurrenceDate);
+    map['planned_title'] = Variable<String>(plannedTitle);
+    map['planned_amount'] = Variable<double>(plannedAmount);
+    map['planned_category'] = Variable<String>(plannedCategory);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || loggedExpenseId != null) {
+      map['logged_expense_id'] = Variable<int>(loggedExpenseId);
+    }
+    if (!nullToAbsent || resolvedAt != null) {
+      map['resolved_at'] = Variable<DateTime>(resolvedAt);
+    }
+    return map;
+  }
+
+  RoutineOccurrencesCompanion toCompanion(bool nullToAbsent) {
+    return RoutineOccurrencesCompanion(
+      id: Value(id),
+      routineItemId: routineItemId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(routineItemId),
+      occurrenceDate: Value(occurrenceDate),
+      plannedTitle: Value(plannedTitle),
+      plannedAmount: Value(plannedAmount),
+      plannedCategory: Value(plannedCategory),
+      status: Value(status),
+      loggedExpenseId: loggedExpenseId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(loggedExpenseId),
+      resolvedAt: resolvedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(resolvedAt),
+    );
+  }
+
+  factory RoutineOccurrence.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RoutineOccurrence(
+      id: serializer.fromJson<int>(json['id']),
+      routineItemId: serializer.fromJson<int?>(json['routineItemId']),
+      occurrenceDate: serializer.fromJson<DateTime>(json['occurrenceDate']),
+      plannedTitle: serializer.fromJson<String>(json['plannedTitle']),
+      plannedAmount: serializer.fromJson<double>(json['plannedAmount']),
+      plannedCategory: serializer.fromJson<String>(json['plannedCategory']),
+      status: serializer.fromJson<String>(json['status']),
+      loggedExpenseId: serializer.fromJson<int?>(json['loggedExpenseId']),
+      resolvedAt: serializer.fromJson<DateTime?>(json['resolvedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'routineItemId': serializer.toJson<int?>(routineItemId),
+      'occurrenceDate': serializer.toJson<DateTime>(occurrenceDate),
+      'plannedTitle': serializer.toJson<String>(plannedTitle),
+      'plannedAmount': serializer.toJson<double>(plannedAmount),
+      'plannedCategory': serializer.toJson<String>(plannedCategory),
+      'status': serializer.toJson<String>(status),
+      'loggedExpenseId': serializer.toJson<int?>(loggedExpenseId),
+      'resolvedAt': serializer.toJson<DateTime?>(resolvedAt),
+    };
+  }
+
+  RoutineOccurrence copyWith({
+    int? id,
+    Value<int?> routineItemId = const Value.absent(),
+    DateTime? occurrenceDate,
+    String? plannedTitle,
+    double? plannedAmount,
+    String? plannedCategory,
+    String? status,
+    Value<int?> loggedExpenseId = const Value.absent(),
+    Value<DateTime?> resolvedAt = const Value.absent(),
+  }) => RoutineOccurrence(
+    id: id ?? this.id,
+    routineItemId: routineItemId.present
+        ? routineItemId.value
+        : this.routineItemId,
+    occurrenceDate: occurrenceDate ?? this.occurrenceDate,
+    plannedTitle: plannedTitle ?? this.plannedTitle,
+    plannedAmount: plannedAmount ?? this.plannedAmount,
+    plannedCategory: plannedCategory ?? this.plannedCategory,
+    status: status ?? this.status,
+    loggedExpenseId: loggedExpenseId.present
+        ? loggedExpenseId.value
+        : this.loggedExpenseId,
+    resolvedAt: resolvedAt.present ? resolvedAt.value : this.resolvedAt,
+  );
+  RoutineOccurrence copyWithCompanion(RoutineOccurrencesCompanion data) {
+    return RoutineOccurrence(
+      id: data.id.present ? data.id.value : this.id,
+      routineItemId: data.routineItemId.present
+          ? data.routineItemId.value
+          : this.routineItemId,
+      occurrenceDate: data.occurrenceDate.present
+          ? data.occurrenceDate.value
+          : this.occurrenceDate,
+      plannedTitle: data.plannedTitle.present
+          ? data.plannedTitle.value
+          : this.plannedTitle,
+      plannedAmount: data.plannedAmount.present
+          ? data.plannedAmount.value
+          : this.plannedAmount,
+      plannedCategory: data.plannedCategory.present
+          ? data.plannedCategory.value
+          : this.plannedCategory,
+      status: data.status.present ? data.status.value : this.status,
+      loggedExpenseId: data.loggedExpenseId.present
+          ? data.loggedExpenseId.value
+          : this.loggedExpenseId,
+      resolvedAt: data.resolvedAt.present
+          ? data.resolvedAt.value
+          : this.resolvedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RoutineOccurrence(')
+          ..write('id: $id, ')
+          ..write('routineItemId: $routineItemId, ')
+          ..write('occurrenceDate: $occurrenceDate, ')
+          ..write('plannedTitle: $plannedTitle, ')
+          ..write('plannedAmount: $plannedAmount, ')
+          ..write('plannedCategory: $plannedCategory, ')
+          ..write('status: $status, ')
+          ..write('loggedExpenseId: $loggedExpenseId, ')
+          ..write('resolvedAt: $resolvedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    routineItemId,
+    occurrenceDate,
+    plannedTitle,
+    plannedAmount,
+    plannedCategory,
+    status,
+    loggedExpenseId,
+    resolvedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RoutineOccurrence &&
+          other.id == this.id &&
+          other.routineItemId == this.routineItemId &&
+          other.occurrenceDate == this.occurrenceDate &&
+          other.plannedTitle == this.plannedTitle &&
+          other.plannedAmount == this.plannedAmount &&
+          other.plannedCategory == this.plannedCategory &&
+          other.status == this.status &&
+          other.loggedExpenseId == this.loggedExpenseId &&
+          other.resolvedAt == this.resolvedAt);
+}
+
+class RoutineOccurrencesCompanion extends UpdateCompanion<RoutineOccurrence> {
+  final Value<int> id;
+  final Value<int?> routineItemId;
+  final Value<DateTime> occurrenceDate;
+  final Value<String> plannedTitle;
+  final Value<double> plannedAmount;
+  final Value<String> plannedCategory;
+  final Value<String> status;
+  final Value<int?> loggedExpenseId;
+  final Value<DateTime?> resolvedAt;
+  const RoutineOccurrencesCompanion({
+    this.id = const Value.absent(),
+    this.routineItemId = const Value.absent(),
+    this.occurrenceDate = const Value.absent(),
+    this.plannedTitle = const Value.absent(),
+    this.plannedAmount = const Value.absent(),
+    this.plannedCategory = const Value.absent(),
+    this.status = const Value.absent(),
+    this.loggedExpenseId = const Value.absent(),
+    this.resolvedAt = const Value.absent(),
+  });
+  RoutineOccurrencesCompanion.insert({
+    this.id = const Value.absent(),
+    this.routineItemId = const Value.absent(),
+    required DateTime occurrenceDate,
+    required String plannedTitle,
+    required double plannedAmount,
+    this.plannedCategory = const Value.absent(),
+    this.status = const Value.absent(),
+    this.loggedExpenseId = const Value.absent(),
+    this.resolvedAt = const Value.absent(),
+  }) : occurrenceDate = Value(occurrenceDate),
+       plannedTitle = Value(plannedTitle),
+       plannedAmount = Value(plannedAmount);
+  static Insertable<RoutineOccurrence> custom({
+    Expression<int>? id,
+    Expression<int>? routineItemId,
+    Expression<DateTime>? occurrenceDate,
+    Expression<String>? plannedTitle,
+    Expression<double>? plannedAmount,
+    Expression<String>? plannedCategory,
+    Expression<String>? status,
+    Expression<int>? loggedExpenseId,
+    Expression<DateTime>? resolvedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (routineItemId != null) 'routine_item_id': routineItemId,
+      if (occurrenceDate != null) 'occurrence_date': occurrenceDate,
+      if (plannedTitle != null) 'planned_title': plannedTitle,
+      if (plannedAmount != null) 'planned_amount': plannedAmount,
+      if (plannedCategory != null) 'planned_category': plannedCategory,
+      if (status != null) 'status': status,
+      if (loggedExpenseId != null) 'logged_expense_id': loggedExpenseId,
+      if (resolvedAt != null) 'resolved_at': resolvedAt,
+    });
+  }
+
+  RoutineOccurrencesCompanion copyWith({
+    Value<int>? id,
+    Value<int?>? routineItemId,
+    Value<DateTime>? occurrenceDate,
+    Value<String>? plannedTitle,
+    Value<double>? plannedAmount,
+    Value<String>? plannedCategory,
+    Value<String>? status,
+    Value<int?>? loggedExpenseId,
+    Value<DateTime?>? resolvedAt,
+  }) {
+    return RoutineOccurrencesCompanion(
+      id: id ?? this.id,
+      routineItemId: routineItemId ?? this.routineItemId,
+      occurrenceDate: occurrenceDate ?? this.occurrenceDate,
+      plannedTitle: plannedTitle ?? this.plannedTitle,
+      plannedAmount: plannedAmount ?? this.plannedAmount,
+      plannedCategory: plannedCategory ?? this.plannedCategory,
+      status: status ?? this.status,
+      loggedExpenseId: loggedExpenseId ?? this.loggedExpenseId,
+      resolvedAt: resolvedAt ?? this.resolvedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (routineItemId.present) {
+      map['routine_item_id'] = Variable<int>(routineItemId.value);
+    }
+    if (occurrenceDate.present) {
+      map['occurrence_date'] = Variable<DateTime>(occurrenceDate.value);
+    }
+    if (plannedTitle.present) {
+      map['planned_title'] = Variable<String>(plannedTitle.value);
+    }
+    if (plannedAmount.present) {
+      map['planned_amount'] = Variable<double>(plannedAmount.value);
+    }
+    if (plannedCategory.present) {
+      map['planned_category'] = Variable<String>(plannedCategory.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (loggedExpenseId.present) {
+      map['logged_expense_id'] = Variable<int>(loggedExpenseId.value);
+    }
+    if (resolvedAt.present) {
+      map['resolved_at'] = Variable<DateTime>(resolvedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RoutineOccurrencesCompanion(')
+          ..write('id: $id, ')
+          ..write('routineItemId: $routineItemId, ')
+          ..write('occurrenceDate: $occurrenceDate, ')
+          ..write('plannedTitle: $plannedTitle, ')
+          ..write('plannedAmount: $plannedAmount, ')
+          ..write('plannedCategory: $plannedCategory, ')
+          ..write('status: $status, ')
+          ..write('loggedExpenseId: $loggedExpenseId, ')
+          ..write('resolvedAt: $resolvedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1576,10 +2620,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $BudgetsTable budgets = $BudgetsTable(this);
   late final $AmortizationsTable amortizations = $AmortizationsTable(this);
+  late final $WeeklyRoutineItemsTable weeklyRoutineItems =
+      $WeeklyRoutineItemsTable(this);
+  late final $RoutineOccurrencesTable routineOccurrences =
+      $RoutineOccurrencesTable(this);
   late final ExpenseDao expenseDao = ExpenseDao(this as AppDatabase);
   late final CategoryDao categoryDao = CategoryDao(this as AppDatabase);
   late final BudgetDao budgetDao = BudgetDao(this as AppDatabase);
   late final AmortizationDao amortizationDao = AmortizationDao(
+    this as AppDatabase,
+  );
+  late final WeeklyRoutineDao weeklyRoutineDao = WeeklyRoutineDao(
     this as AppDatabase,
   );
   @override
@@ -1591,15 +2642,24 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     categoryOptions,
     budgets,
     amortizations,
+    weeklyRoutineItems,
+    routineOccurrences,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'weekly_routine_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('routine_occurrences', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'expenses',
         limitUpdateKind: UpdateKind.delete,
       ),
-      result: [TableUpdate('amortizations', kind: UpdateKind.delete)],
+      result: [TableUpdate('routine_occurrences', kind: UpdateKind.update)],
     ),
   ]);
 }
@@ -1633,19 +2693,25 @@ final class $$ExpensesTableReferences
     extends BaseReferences<_$AppDatabase, $ExpensesTable, Expense> {
   $$ExpensesTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static MultiTypedResultKey<$AmortizationsTable, List<Amortization>>
-  _amortizationsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.amortizations,
-    aliasName: $_aliasNameGenerator(db.expenses.id, db.amortizations.expenseId),
-  );
+  static MultiTypedResultKey<$RoutineOccurrencesTable, List<RoutineOccurrence>>
+  _routineOccurrencesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.routineOccurrences,
+        aliasName: $_aliasNameGenerator(
+          db.expenses.id,
+          db.routineOccurrences.loggedExpenseId,
+        ),
+      );
 
-  $$AmortizationsTableProcessedTableManager get amortizationsRefs {
-    final manager = $$AmortizationsTableTableManager(
+  $$RoutineOccurrencesTableProcessedTableManager get routineOccurrencesRefs {
+    final manager = $$RoutineOccurrencesTableTableManager(
       $_db,
-      $_db.amortizations,
-    ).filter((f) => f.expenseId.id.sqlEquals($_itemColumn<int>('id')!));
+      $_db.routineOccurrences,
+    ).filter((f) => f.loggedExpenseId.id.sqlEquals($_itemColumn<int>('id')!));
 
-    final cache = $_typedResult.readTableOrNull(_amortizationsRefsTable($_db));
+    final cache = $_typedResult.readTableOrNull(
+      _routineOccurrencesRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -1706,22 +2772,22 @@ class $$ExpensesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  Expression<bool> amortizationsRefs(
-    Expression<bool> Function($$AmortizationsTableFilterComposer f) f,
+  Expression<bool> routineOccurrencesRefs(
+    Expression<bool> Function($$RoutineOccurrencesTableFilterComposer f) f,
   ) {
-    final $$AmortizationsTableFilterComposer composer = $composerBuilder(
+    final $$RoutineOccurrencesTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.id,
-      referencedTable: $db.amortizations,
-      getReferencedColumn: (t) => t.expenseId,
+      referencedTable: $db.routineOccurrences,
+      getReferencedColumn: (t) => t.loggedExpenseId,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$AmortizationsTableFilterComposer(
+          }) => $$RoutineOccurrencesTableFilterComposer(
             $db: $db,
-            $table: $db.amortizations,
+            $table: $db.routineOccurrences,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -1825,28 +2891,29 @@ class $$ExpensesTableAnnotationComposer
   GeneratedColumn<String> get txnRef =>
       $composableBuilder(column: $table.txnRef, builder: (column) => column);
 
-  Expression<T> amortizationsRefs<T extends Object>(
-    Expression<T> Function($$AmortizationsTableAnnotationComposer a) f,
+  Expression<T> routineOccurrencesRefs<T extends Object>(
+    Expression<T> Function($$RoutineOccurrencesTableAnnotationComposer a) f,
   ) {
-    final $$AmortizationsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.amortizations,
-      getReferencedColumn: (t) => t.expenseId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$AmortizationsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.amortizations,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
+    final $$RoutineOccurrencesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.routineOccurrences,
+          getReferencedColumn: (t) => t.loggedExpenseId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
                 $removeJoinBuilderFromRootComposer,
-          ),
-    );
+              }) => $$RoutineOccurrencesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.routineOccurrences,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
@@ -1864,7 +2931,7 @@ class $$ExpensesTableTableManager
           $$ExpensesTableUpdateCompanionBuilder,
           (Expense, $$ExpensesTableReferences),
           Expense,
-          PrefetchHooks Function({bool amortizationsRefs})
+          PrefetchHooks Function({bool routineOccurrencesRefs})
         > {
   $$ExpensesTableTableManager(_$AppDatabase db, $ExpensesTable table)
     : super(
@@ -1929,31 +2996,33 @@ class $$ExpensesTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({amortizationsRefs = false}) {
+          prefetchHooksCallback: ({routineOccurrencesRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
-                if (amortizationsRefs) db.amortizations,
+                if (routineOccurrencesRefs) db.routineOccurrences,
               ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
                 return [
-                  if (amortizationsRefs)
+                  if (routineOccurrencesRefs)
                     await $_getPrefetchedData<
                       Expense,
                       $ExpensesTable,
-                      Amortization
+                      RoutineOccurrence
                     >(
                       currentTable: table,
                       referencedTable: $$ExpensesTableReferences
-                          ._amortizationsRefsTable(db),
+                          ._routineOccurrencesRefsTable(db),
                       managerFromTypedResult: (p0) => $$ExpensesTableReferences(
                         db,
                         table,
                         p0,
-                      ).amortizationsRefs,
+                      ).routineOccurrencesRefs,
                       referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.expenseId == item.id),
+                          referencedItems.where(
+                            (e) => e.loggedExpenseId == item.id,
+                          ),
                       typedResults: items,
                     ),
                 ];
@@ -1976,7 +3045,7 @@ typedef $$ExpensesTableProcessedTableManager =
       $$ExpensesTableUpdateCompanionBuilder,
       (Expense, $$ExpensesTableReferences),
       Expense,
-      PrefetchHooks Function({bool amortizationsRefs})
+      PrefetchHooks Function({bool routineOccurrencesRefs})
     >;
 typedef $$CategoryOptionsTableCreateCompanionBuilder =
     CategoryOptionsCompanion Function({
@@ -2334,34 +3403,6 @@ typedef $$AmortizationsTableUpdateCompanionBuilder =
       Value<DateTime> endDate,
     });
 
-final class $$AmortizationsTableReferences
-    extends BaseReferences<_$AppDatabase, $AmortizationsTable, Amortization> {
-  $$AmortizationsTableReferences(
-    super.$_db,
-    super.$_table,
-    super.$_typedResult,
-  );
-
-  static $ExpensesTable _expenseIdTable(_$AppDatabase db) =>
-      db.expenses.createAlias(
-        $_aliasNameGenerator(db.amortizations.expenseId, db.expenses.id),
-      );
-
-  $$ExpensesTableProcessedTableManager get expenseId {
-    final $_column = $_itemColumn<int>('expense_id')!;
-
-    final manager = $$ExpensesTableTableManager(
-      $_db,
-      $_db.expenses,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_expenseIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-}
-
 class $$AmortizationsTableFilterComposer
     extends Composer<_$AppDatabase, $AmortizationsTable> {
   $$AmortizationsTableFilterComposer({
@@ -2373,6 +3414,11 @@ class $$AmortizationsTableFilterComposer
   });
   ColumnFilters<int> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get expenseId => $composableBuilder(
+    column: $table.expenseId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2400,29 +3446,6 @@ class $$AmortizationsTableFilterComposer
     column: $table.endDate,
     builder: (column) => ColumnFilters(column),
   );
-
-  $$ExpensesTableFilterComposer get expenseId {
-    final $$ExpensesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.expenseId,
-      referencedTable: $db.expenses,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ExpensesTableFilterComposer(
-            $db: $db,
-            $table: $db.expenses,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
 }
 
 class $$AmortizationsTableOrderingComposer
@@ -2436,6 +3459,11 @@ class $$AmortizationsTableOrderingComposer
   });
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get expenseId => $composableBuilder(
+    column: $table.expenseId,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -2463,29 +3491,6 @@ class $$AmortizationsTableOrderingComposer
     column: $table.endDate,
     builder: (column) => ColumnOrderings(column),
   );
-
-  $$ExpensesTableOrderingComposer get expenseId {
-    final $$ExpensesTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.expenseId,
-      referencedTable: $db.expenses,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ExpensesTableOrderingComposer(
-            $db: $db,
-            $table: $db.expenses,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
 }
 
 class $$AmortizationsTableAnnotationComposer
@@ -2499,6 +3504,9 @@ class $$AmortizationsTableAnnotationComposer
   });
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get expenseId =>
+      $composableBuilder(column: $table.expenseId, builder: (column) => column);
 
   GeneratedColumn<double> get totalAmount => $composableBuilder(
     column: $table.totalAmount,
@@ -2520,29 +3528,6 @@ class $$AmortizationsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get endDate =>
       $composableBuilder(column: $table.endDate, builder: (column) => column);
-
-  $$ExpensesTableAnnotationComposer get expenseId {
-    final $$ExpensesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.expenseId,
-      referencedTable: $db.expenses,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ExpensesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.expenses,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
 }
 
 class $$AmortizationsTableTableManager
@@ -2556,9 +3541,12 @@ class $$AmortizationsTableTableManager
           $$AmortizationsTableAnnotationComposer,
           $$AmortizationsTableCreateCompanionBuilder,
           $$AmortizationsTableUpdateCompanionBuilder,
-          (Amortization, $$AmortizationsTableReferences),
+          (
+            Amortization,
+            BaseReferences<_$AppDatabase, $AmortizationsTable, Amortization>,
+          ),
           Amortization,
-          PrefetchHooks Function({bool expenseId})
+          PrefetchHooks Function()
         > {
   $$AmortizationsTableTableManager(_$AppDatabase db, $AmortizationsTable table)
     : super(
@@ -2608,54 +3596,9 @@ class $$AmortizationsTableTableManager
                 endDate: endDate,
               ),
           withReferenceMapper: (p0) => p0
-              .map(
-                (e) => (
-                  e.readTable(table),
-                  $$AmortizationsTableReferences(db, table, e),
-                ),
-              )
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
               .toList(),
-          prefetchHooksCallback: ({expenseId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (expenseId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.expenseId,
-                                referencedTable: $$AmortizationsTableReferences
-                                    ._expenseIdTable(db),
-                                referencedColumn: $$AmortizationsTableReferences
-                                    ._expenseIdTable(db)
-                                    .id,
-                              )
-                              as T;
-                    }
-
-                    return state;
-                  },
-              getPrefetchedDataCallback: (items) async {
-                return [];
-              },
-            );
-          },
+          prefetchHooksCallback: null,
         ),
       );
 }
@@ -2670,9 +3613,883 @@ typedef $$AmortizationsTableProcessedTableManager =
       $$AmortizationsTableAnnotationComposer,
       $$AmortizationsTableCreateCompanionBuilder,
       $$AmortizationsTableUpdateCompanionBuilder,
-      (Amortization, $$AmortizationsTableReferences),
+      (
+        Amortization,
+        BaseReferences<_$AppDatabase, $AmortizationsTable, Amortization>,
+      ),
       Amortization,
-      PrefetchHooks Function({bool expenseId})
+      PrefetchHooks Function()
+    >;
+typedef $$WeeklyRoutineItemsTableCreateCompanionBuilder =
+    WeeklyRoutineItemsCompanion Function({
+      Value<int> id,
+      required String title,
+      required double amount,
+      Value<String> category,
+      Value<int> daysMask,
+      Value<bool> isEnabled,
+      required DateTime createdAt,
+    });
+typedef $$WeeklyRoutineItemsTableUpdateCompanionBuilder =
+    WeeklyRoutineItemsCompanion Function({
+      Value<int> id,
+      Value<String> title,
+      Value<double> amount,
+      Value<String> category,
+      Value<int> daysMask,
+      Value<bool> isEnabled,
+      Value<DateTime> createdAt,
+    });
+
+final class $$WeeklyRoutineItemsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $WeeklyRoutineItemsTable,
+          WeeklyRoutineItem
+        > {
+  $$WeeklyRoutineItemsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$RoutineOccurrencesTable, List<RoutineOccurrence>>
+  _routineOccurrencesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.routineOccurrences,
+        aliasName: $_aliasNameGenerator(
+          db.weeklyRoutineItems.id,
+          db.routineOccurrences.routineItemId,
+        ),
+      );
+
+  $$RoutineOccurrencesTableProcessedTableManager get routineOccurrencesRefs {
+    final manager = $$RoutineOccurrencesTableTableManager(
+      $_db,
+      $_db.routineOccurrences,
+    ).filter((f) => f.routineItemId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _routineOccurrencesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$WeeklyRoutineItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $WeeklyRoutineItemsTable> {
+  $$WeeklyRoutineItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get daysMask => $composableBuilder(
+    column: $table.daysMask,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isEnabled => $composableBuilder(
+    column: $table.isEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> routineOccurrencesRefs(
+    Expression<bool> Function($$RoutineOccurrencesTableFilterComposer f) f,
+  ) {
+    final $$RoutineOccurrencesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.routineOccurrences,
+      getReferencedColumn: (t) => t.routineItemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutineOccurrencesTableFilterComposer(
+            $db: $db,
+            $table: $db.routineOccurrences,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$WeeklyRoutineItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $WeeklyRoutineItemsTable> {
+  $$WeeklyRoutineItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get daysMask => $composableBuilder(
+    column: $table.daysMask,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isEnabled => $composableBuilder(
+    column: $table.isEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WeeklyRoutineItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WeeklyRoutineItemsTable> {
+  $$WeeklyRoutineItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<double> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<int> get daysMask =>
+      $composableBuilder(column: $table.daysMask, builder: (column) => column);
+
+  GeneratedColumn<bool> get isEnabled =>
+      $composableBuilder(column: $table.isEnabled, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> routineOccurrencesRefs<T extends Object>(
+    Expression<T> Function($$RoutineOccurrencesTableAnnotationComposer a) f,
+  ) {
+    final $$RoutineOccurrencesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.routineOccurrences,
+          getReferencedColumn: (t) => t.routineItemId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$RoutineOccurrencesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.routineOccurrences,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$WeeklyRoutineItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WeeklyRoutineItemsTable,
+          WeeklyRoutineItem,
+          $$WeeklyRoutineItemsTableFilterComposer,
+          $$WeeklyRoutineItemsTableOrderingComposer,
+          $$WeeklyRoutineItemsTableAnnotationComposer,
+          $$WeeklyRoutineItemsTableCreateCompanionBuilder,
+          $$WeeklyRoutineItemsTableUpdateCompanionBuilder,
+          (WeeklyRoutineItem, $$WeeklyRoutineItemsTableReferences),
+          WeeklyRoutineItem,
+          PrefetchHooks Function({bool routineOccurrencesRefs})
+        > {
+  $$WeeklyRoutineItemsTableTableManager(
+    _$AppDatabase db,
+    $WeeklyRoutineItemsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WeeklyRoutineItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WeeklyRoutineItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WeeklyRoutineItemsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<double> amount = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<int> daysMask = const Value.absent(),
+                Value<bool> isEnabled = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => WeeklyRoutineItemsCompanion(
+                id: id,
+                title: title,
+                amount: amount,
+                category: category,
+                daysMask: daysMask,
+                isEnabled: isEnabled,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String title,
+                required double amount,
+                Value<String> category = const Value.absent(),
+                Value<int> daysMask = const Value.absent(),
+                Value<bool> isEnabled = const Value.absent(),
+                required DateTime createdAt,
+              }) => WeeklyRoutineItemsCompanion.insert(
+                id: id,
+                title: title,
+                amount: amount,
+                category: category,
+                daysMask: daysMask,
+                isEnabled: isEnabled,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$WeeklyRoutineItemsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({routineOccurrencesRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (routineOccurrencesRefs) db.routineOccurrences,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (routineOccurrencesRefs)
+                    await $_getPrefetchedData<
+                      WeeklyRoutineItem,
+                      $WeeklyRoutineItemsTable,
+                      RoutineOccurrence
+                    >(
+                      currentTable: table,
+                      referencedTable: $$WeeklyRoutineItemsTableReferences
+                          ._routineOccurrencesRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$WeeklyRoutineItemsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).routineOccurrencesRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where(
+                            (e) => e.routineItemId == item.id,
+                          ),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$WeeklyRoutineItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WeeklyRoutineItemsTable,
+      WeeklyRoutineItem,
+      $$WeeklyRoutineItemsTableFilterComposer,
+      $$WeeklyRoutineItemsTableOrderingComposer,
+      $$WeeklyRoutineItemsTableAnnotationComposer,
+      $$WeeklyRoutineItemsTableCreateCompanionBuilder,
+      $$WeeklyRoutineItemsTableUpdateCompanionBuilder,
+      (WeeklyRoutineItem, $$WeeklyRoutineItemsTableReferences),
+      WeeklyRoutineItem,
+      PrefetchHooks Function({bool routineOccurrencesRefs})
+    >;
+typedef $$RoutineOccurrencesTableCreateCompanionBuilder =
+    RoutineOccurrencesCompanion Function({
+      Value<int> id,
+      Value<int?> routineItemId,
+      required DateTime occurrenceDate,
+      required String plannedTitle,
+      required double plannedAmount,
+      Value<String> plannedCategory,
+      Value<String> status,
+      Value<int?> loggedExpenseId,
+      Value<DateTime?> resolvedAt,
+    });
+typedef $$RoutineOccurrencesTableUpdateCompanionBuilder =
+    RoutineOccurrencesCompanion Function({
+      Value<int> id,
+      Value<int?> routineItemId,
+      Value<DateTime> occurrenceDate,
+      Value<String> plannedTitle,
+      Value<double> plannedAmount,
+      Value<String> plannedCategory,
+      Value<String> status,
+      Value<int?> loggedExpenseId,
+      Value<DateTime?> resolvedAt,
+    });
+
+final class $$RoutineOccurrencesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $RoutineOccurrencesTable,
+          RoutineOccurrence
+        > {
+  $$RoutineOccurrencesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $WeeklyRoutineItemsTable _routineItemIdTable(_$AppDatabase db) =>
+      db.weeklyRoutineItems.createAlias(
+        $_aliasNameGenerator(
+          db.routineOccurrences.routineItemId,
+          db.weeklyRoutineItems.id,
+        ),
+      );
+
+  $$WeeklyRoutineItemsTableProcessedTableManager? get routineItemId {
+    final $_column = $_itemColumn<int>('routine_item_id');
+    if ($_column == null) return null;
+    final manager = $$WeeklyRoutineItemsTableTableManager(
+      $_db,
+      $_db.weeklyRoutineItems,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_routineItemIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ExpensesTable _loggedExpenseIdTable(_$AppDatabase db) =>
+      db.expenses.createAlias(
+        $_aliasNameGenerator(
+          db.routineOccurrences.loggedExpenseId,
+          db.expenses.id,
+        ),
+      );
+
+  $$ExpensesTableProcessedTableManager? get loggedExpenseId {
+    final $_column = $_itemColumn<int>('logged_expense_id');
+    if ($_column == null) return null;
+    final manager = $$ExpensesTableTableManager(
+      $_db,
+      $_db.expenses,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_loggedExpenseIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$RoutineOccurrencesTableFilterComposer
+    extends Composer<_$AppDatabase, $RoutineOccurrencesTable> {
+  $$RoutineOccurrencesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get occurrenceDate => $composableBuilder(
+    column: $table.occurrenceDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get plannedTitle => $composableBuilder(
+    column: $table.plannedTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get plannedAmount => $composableBuilder(
+    column: $table.plannedAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get plannedCategory => $composableBuilder(
+    column: $table.plannedCategory,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WeeklyRoutineItemsTableFilterComposer get routineItemId {
+    final $$WeeklyRoutineItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineItemId,
+      referencedTable: $db.weeklyRoutineItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WeeklyRoutineItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.weeklyRoutineItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ExpensesTableFilterComposer get loggedExpenseId {
+    final $$ExpensesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.loggedExpenseId,
+      referencedTable: $db.expenses,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExpensesTableFilterComposer(
+            $db: $db,
+            $table: $db.expenses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RoutineOccurrencesTableOrderingComposer
+    extends Composer<_$AppDatabase, $RoutineOccurrencesTable> {
+  $$RoutineOccurrencesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get occurrenceDate => $composableBuilder(
+    column: $table.occurrenceDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get plannedTitle => $composableBuilder(
+    column: $table.plannedTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get plannedAmount => $composableBuilder(
+    column: $table.plannedAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get plannedCategory => $composableBuilder(
+    column: $table.plannedCategory,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WeeklyRoutineItemsTableOrderingComposer get routineItemId {
+    final $$WeeklyRoutineItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineItemId,
+      referencedTable: $db.weeklyRoutineItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WeeklyRoutineItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.weeklyRoutineItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ExpensesTableOrderingComposer get loggedExpenseId {
+    final $$ExpensesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.loggedExpenseId,
+      referencedTable: $db.expenses,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExpensesTableOrderingComposer(
+            $db: $db,
+            $table: $db.expenses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RoutineOccurrencesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RoutineOccurrencesTable> {
+  $$RoutineOccurrencesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get occurrenceDate => $composableBuilder(
+    column: $table.occurrenceDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get plannedTitle => $composableBuilder(
+    column: $table.plannedTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get plannedAmount => $composableBuilder(
+    column: $table.plannedAmount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get plannedCategory => $composableBuilder(
+    column: $table.plannedCategory,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => column,
+  );
+
+  $$WeeklyRoutineItemsTableAnnotationComposer get routineItemId {
+    final $$WeeklyRoutineItemsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.routineItemId,
+          referencedTable: $db.weeklyRoutineItems,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$WeeklyRoutineItemsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.weeklyRoutineItems,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$ExpensesTableAnnotationComposer get loggedExpenseId {
+    final $$ExpensesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.loggedExpenseId,
+      referencedTable: $db.expenses,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExpensesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.expenses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RoutineOccurrencesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RoutineOccurrencesTable,
+          RoutineOccurrence,
+          $$RoutineOccurrencesTableFilterComposer,
+          $$RoutineOccurrencesTableOrderingComposer,
+          $$RoutineOccurrencesTableAnnotationComposer,
+          $$RoutineOccurrencesTableCreateCompanionBuilder,
+          $$RoutineOccurrencesTableUpdateCompanionBuilder,
+          (RoutineOccurrence, $$RoutineOccurrencesTableReferences),
+          RoutineOccurrence,
+          PrefetchHooks Function({bool routineItemId, bool loggedExpenseId})
+        > {
+  $$RoutineOccurrencesTableTableManager(
+    _$AppDatabase db,
+    $RoutineOccurrencesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RoutineOccurrencesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RoutineOccurrencesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RoutineOccurrencesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int?> routineItemId = const Value.absent(),
+                Value<DateTime> occurrenceDate = const Value.absent(),
+                Value<String> plannedTitle = const Value.absent(),
+                Value<double> plannedAmount = const Value.absent(),
+                Value<String> plannedCategory = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int?> loggedExpenseId = const Value.absent(),
+                Value<DateTime?> resolvedAt = const Value.absent(),
+              }) => RoutineOccurrencesCompanion(
+                id: id,
+                routineItemId: routineItemId,
+                occurrenceDate: occurrenceDate,
+                plannedTitle: plannedTitle,
+                plannedAmount: plannedAmount,
+                plannedCategory: plannedCategory,
+                status: status,
+                loggedExpenseId: loggedExpenseId,
+                resolvedAt: resolvedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int?> routineItemId = const Value.absent(),
+                required DateTime occurrenceDate,
+                required String plannedTitle,
+                required double plannedAmount,
+                Value<String> plannedCategory = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int?> loggedExpenseId = const Value.absent(),
+                Value<DateTime?> resolvedAt = const Value.absent(),
+              }) => RoutineOccurrencesCompanion.insert(
+                id: id,
+                routineItemId: routineItemId,
+                occurrenceDate: occurrenceDate,
+                plannedTitle: plannedTitle,
+                plannedAmount: plannedAmount,
+                plannedCategory: plannedCategory,
+                status: status,
+                loggedExpenseId: loggedExpenseId,
+                resolvedAt: resolvedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$RoutineOccurrencesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({routineItemId = false, loggedExpenseId = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (routineItemId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.routineItemId,
+                                    referencedTable:
+                                        $$RoutineOccurrencesTableReferences
+                                            ._routineItemIdTable(db),
+                                    referencedColumn:
+                                        $$RoutineOccurrencesTableReferences
+                                            ._routineItemIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (loggedExpenseId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.loggedExpenseId,
+                                    referencedTable:
+                                        $$RoutineOccurrencesTableReferences
+                                            ._loggedExpenseIdTable(db),
+                                    referencedColumn:
+                                        $$RoutineOccurrencesTableReferences
+                                            ._loggedExpenseIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$RoutineOccurrencesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RoutineOccurrencesTable,
+      RoutineOccurrence,
+      $$RoutineOccurrencesTableFilterComposer,
+      $$RoutineOccurrencesTableOrderingComposer,
+      $$RoutineOccurrencesTableAnnotationComposer,
+      $$RoutineOccurrencesTableCreateCompanionBuilder,
+      $$RoutineOccurrencesTableUpdateCompanionBuilder,
+      (RoutineOccurrence, $$RoutineOccurrencesTableReferences),
+      RoutineOccurrence,
+      PrefetchHooks Function({bool routineItemId, bool loggedExpenseId})
     >;
 
 class $AppDatabaseManager {
@@ -2686,4 +4503,8 @@ class $AppDatabaseManager {
       $$BudgetsTableTableManager(_db, _db.budgets);
   $$AmortizationsTableTableManager get amortizations =>
       $$AmortizationsTableTableManager(_db, _db.amortizations);
+  $$WeeklyRoutineItemsTableTableManager get weeklyRoutineItems =>
+      $$WeeklyRoutineItemsTableTableManager(_db, _db.weeklyRoutineItems);
+  $$RoutineOccurrencesTableTableManager get routineOccurrences =>
+      $$RoutineOccurrencesTableTableManager(_db, _db.routineOccurrences);
 }
