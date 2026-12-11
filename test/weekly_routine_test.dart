@@ -219,5 +219,36 @@ void main() {
       expect(committed, 0);
       expect(await db.expenseDao.watchExpenses().first, isEmpty);
     });
+
+    test(
+      'settles older pending occurrences even if all templates are later disabled',
+      () async {
+        final logic = container.read(routineLogicProvider);
+        final monday = DateTime(2026, 12, 7, 9, 0);
+
+        await logic.addRoutineItem(
+          title: 'Bus',
+          amount: 30.0,
+          category: 'Transport',
+          daysMask: 0x7F,
+          nowOverride: monday,
+        );
+        // Materialize Monday as pending (9 AM < 6 PM)
+        await logic.reconcileRoutines(nowOverride: monday);
+
+        // User disables the template before Tuesday
+        final items = await db.weeklyRoutineDao.watchAllItems().first;
+        await logic.toggleRoutineItem(items.single.id, false);
+
+        // On Tuesday, Monday's pending occurrence still settles automatically
+        final tuesday = DateTime(2026, 12, 8, 10, 0);
+        final committed = await logic.reconcileRoutines(nowOverride: tuesday);
+        expect(committed, 1);
+
+        final expenses = await db.expenseDao.watchExpenses().first;
+        expect(expenses.length, 1);
+        expect(expenses.single.rawNote, 'Bus');
+      },
+    );
   });
 }

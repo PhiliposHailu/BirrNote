@@ -56,37 +56,41 @@ class CloudSyncService {
         scopes,
       );
       final httpClient = authorization.authClient(scopes: scopes);
-      final driveApi = drive.DriveApi(httpClient);
+      try {
+        final driveApi = drive.DriveApi(httpClient);
 
-      // Flush WAL frames into the main SQLite file before reading bytes.
-      await _ref.read(databaseProvider).checkpointWal();
+        // Flush WAL frames into the main SQLite file before reading bytes.
+        await _ref.read(databaseProvider).checkpointWal();
 
-      final dbFolder = await getApplicationDocumentsDirectory();
-      final localFile = File(p.join(dbFolder.path, 'birr_note_db.sqlite'));
-      if (!localFile.existsSync()) return false;
+        final dbFolder = await getApplicationDocumentsDirectory();
+        final localFile = File(p.join(dbFolder.path, 'birr_note_db.sqlite'));
+        if (!localFile.existsSync()) return false;
 
-      final fileList = await driveApi.files.list(
-        spaces: 'appDataFolder',
-        q: "name = 'birr_note_db.sqlite'",
-      );
-
-      final media = drive.Media(localFile.openRead(), localFile.lengthSync());
-
-      if (fileList.files != null && fileList.files!.isNotEmpty) {
-        final existingFileId = fileList.files!.first.id!;
-        await driveApi.files.update(
-          drive.File(),
-          existingFileId,
-          uploadMedia: media,
+        final fileList = await driveApi.files.list(
+          spaces: 'appDataFolder',
+          q: "name = 'birr_note_db.sqlite'",
         );
-      } else {
-        final driveFile = drive.File()
-          ..name = 'birr_note_db.sqlite'
-          ..parents = ['appDataFolder'];
-        await driveApi.files.create(driveFile, uploadMedia: media);
-      }
 
-      return true;
+        final media = drive.Media(localFile.openRead(), localFile.lengthSync());
+
+        if (fileList.files != null && fileList.files!.isNotEmpty) {
+          final existingFileId = fileList.files!.first.id!;
+          await driveApi.files.update(
+            drive.File(),
+            existingFileId,
+            uploadMedia: media,
+          );
+        } else {
+          final driveFile = drive.File()
+            ..name = 'birr_note_db.sqlite'
+            ..parents = ['appDataFolder'];
+          await driveApi.files.create(driveFile, uploadMedia: media);
+        }
+
+        return true;
+      } finally {
+        httpClient.close();
+      }
     } catch (e) {
       if (kDebugMode) {
         debugPrint('Backup Error (${e.runtimeType})');
@@ -115,63 +119,67 @@ class CloudSyncService {
         scopes,
       );
       final httpClient = authorization.authClient(scopes: scopes);
-      final driveApi = drive.DriveApi(httpClient);
+      try {
+        final driveApi = drive.DriveApi(httpClient);
 
-      final fileList = await driveApi.files.list(
-        spaces: 'appDataFolder',
-        q: "name = 'birr_note_db.sqlite'",
-      );
+        final fileList = await driveApi.files.list(
+          spaces: 'appDataFolder',
+          q: "name = 'birr_note_db.sqlite'",
+        );
 
-      if (fileList.files == null || fileList.files!.isEmpty) {
-        return false;
-      }
-
-      final fileId = fileList.files!.first.id!;
-      final drive.Media media =
-          await driveApi.files.get(
-                fileId,
-                downloadOptions: drive.DownloadOptions.fullMedia,
-              )
-              as drive.Media;
-
-      final dbFolder = await getApplicationDocumentsDirectory();
-      final localPath = p.join(dbFolder.path, 'birr_note_db.sqlite');
-      tempFile = File('$localPath.tmp');
-
-      final sink = tempFile.openWrite();
-      await media.stream.forEach((bytes) {
-        sink.add(bytes);
-      });
-      await sink.flush();
-      await sink.close();
-
-      // Verify SQLite magic header ("SQLite format 3\0") before touching live DB
-      final validHeader = await _hasValidSqliteHeader(tempFile);
-      if (!validHeader) {
-        if (tempFile.existsSync()) await tempFile.delete();
-        return false;
-      }
-
-      // Close live Drift DB connection and purge sidecar WAL/SHM files before swap
-      await _ref.read(databaseProvider).close();
-
-      for (final suffix in ['-wal', '-shm']) {
-        final sidecar = File('$localPath$suffix');
-        if (sidecar.existsSync()) {
-          await sidecar.delete();
+        if (fileList.files == null || fileList.files!.isEmpty) {
+          return false;
         }
+
+        final fileId = fileList.files!.first.id!;
+        final drive.Media media =
+            await driveApi.files.get(
+                  fileId,
+                  downloadOptions: drive.DownloadOptions.fullMedia,
+                )
+                as drive.Media;
+
+        final dbFolder = await getApplicationDocumentsDirectory();
+        final localPath = p.join(dbFolder.path, 'birr_note_db.sqlite');
+        tempFile = File('$localPath.tmp');
+
+        final sink = tempFile.openWrite();
+        await media.stream.forEach((bytes) {
+          sink.add(bytes);
+        });
+        await sink.flush();
+        await sink.close();
+
+        // Verify SQLite magic header ("SQLite format 3\0") before touching live DB
+        final validHeader = await _hasValidSqliteHeader(tempFile);
+        if (!validHeader) {
+          if (tempFile.existsSync()) await tempFile.delete();
+          return false;
+        }
+
+        // Close live Drift DB connection and purge sidecar WAL/SHM files before swap
+        await _ref.read(databaseProvider).close();
+
+        for (final suffix in ['-wal', '-shm']) {
+          final sidecar = File('$localPath$suffix');
+          if (sidecar.existsSync()) {
+            await sidecar.delete();
+          }
+        }
+
+        final targetFile = File(localPath);
+        if (targetFile.existsSync()) {
+          await targetFile.delete();
+        }
+        await tempFile.rename(localPath);
+
+        // Reopen fresh database instance across Riverpod listeners immediately
+        _ref.invalidate(databaseProvider);
+
+        return true;
+      } finally {
+        httpClient.close();
       }
-
-      final targetFile = File(localPath);
-      if (targetFile.existsSync()) {
-        await targetFile.delete();
-      }
-      await tempFile.rename(localPath);
-
-      // Reopen fresh database instance across Riverpod listeners immediately
-      _ref.invalidate(databaseProvider);
-
-      return true;
     } catch (e) {
       if (tempFile != null && tempFile.existsSync()) {
         try {

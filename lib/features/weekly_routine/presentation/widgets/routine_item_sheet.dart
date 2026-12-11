@@ -29,7 +29,7 @@ class _RoutineItemSheetState extends ConsumerState<RoutineItemSheet> {
     if (widget.existingItem != null) {
       final item = widget.existingItem!;
       _titleController.text = item.title;
-      _amountController.text = item.amount.toStringAsFixed(0);
+      _amountController.text = formatEditableAmount(item.amount);
       _selectedCategory = item.category;
       _daysMask = item.daysMask;
     } else {

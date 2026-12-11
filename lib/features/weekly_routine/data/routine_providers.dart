@@ -9,6 +9,7 @@ export '../../../core/database/app_database.dart'
 import '../../../core/database/daos/weekly_routine_dao.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/notifications/notification_service.dart';
+import '../../../core/utils/app_translations.dart';
 import '../../expense_entry/data/expense_providers.dart';
 
 const String _kRoutinePausedKey = 'weekly_routine_paused';
@@ -114,6 +115,11 @@ class RoutineLogic {
     final isPaused = prefs.getBool(_kRoutinePausedKey) ?? false;
     if (!isPaused) {
       await _dao.materializeForDate(todayMidnight);
+      final checkInHour = prefs.getInt('reminder_hour') ?? 18;
+      final checkInMinute = prefs.getInt('reminder_minute') ?? 0;
+      if (isAtOrPastCheckInTime(now, checkInHour, checkInMinute)) {
+        await _dao.acceptPendingForDate(todayMidnight, logTimestamp: now);
+      }
       await rescheduleUnifiedEveningCheckIn(nowOverride: now);
     }
   }
@@ -207,54 +213,54 @@ class RoutineLogic {
     if (isPaused) return 0;
 
     final enabledItems = await _dao.getEnabledItems();
-    if (enabledItems.isEmpty) return 0;
-
     final now = nowOverride ?? DateTime.now();
     final todayMidnight = WeeklyRoutineDao.normalizeMidnight(now);
     final checkInHour = prefs.getInt('reminder_hour') ?? 18;
     final checkInMinute = prefs.getInt('reminder_minute') ?? 0;
 
-    // 1. Determine safe backfill start window (never before feature activation, max 14 days back)
-    final activeSinceMs = prefs.getInt(_kRoutineActiveSinceMsKey);
-    final lastReconciledMs = prefs.getInt(_kRoutineLastReconciledMsKey);
-    final earliestLimit = todayMidnight.subtract(const Duration(days: 14));
-
-    DateTime backfillStart = todayMidnight;
-    if (lastReconciledMs != null) {
-      backfillStart = WeeklyRoutineDao.normalizeMidnight(
-        DateTime.fromMillisecondsSinceEpoch(lastReconciledMs),
-      );
-    } else if (activeSinceMs != null) {
-      backfillStart = WeeklyRoutineDao.normalizeMidnight(
-        DateTime.fromMillisecondsSinceEpoch(activeSinceMs),
-      );
-    }
-    if (backfillStart.isBefore(earliestLimit)) {
-      backfillStart = earliestLimit;
-    }
-
     int autoLoggedCount = 0;
 
-    // 2. Materialize & auto-accept untouched past days up to yesterday
-    for (
-      var d = backfillStart;
-      d.isBefore(todayMidnight);
-      d = d.add(const Duration(days: 1))
-    ) {
-      await _dao.materializeForDate(d);
-      autoLoggedCount += await _dao.acceptPendingForDate(
-        d,
-        logTimestamp: DateTime(
-          d.year,
-          d.month,
-          d.day,
-          checkInHour,
-          checkInMinute,
-        ),
-      );
+    if (enabledItems.isNotEmpty) {
+      // 1. Determine safe backfill start window (never before feature activation, max 14 days back)
+      final activeSinceMs = prefs.getInt(_kRoutineActiveSinceMsKey);
+      final lastReconciledMs = prefs.getInt(_kRoutineLastReconciledMsKey);
+      final earliestLimit = todayMidnight.subtract(const Duration(days: 14));
+
+      DateTime backfillStart = todayMidnight;
+      if (lastReconciledMs != null) {
+        backfillStart = WeeklyRoutineDao.normalizeMidnight(
+          DateTime.fromMillisecondsSinceEpoch(lastReconciledMs),
+        );
+      } else if (activeSinceMs != null) {
+        backfillStart = WeeklyRoutineDao.normalizeMidnight(
+          DateTime.fromMillisecondsSinceEpoch(activeSinceMs),
+        );
+      }
+      if (backfillStart.isBefore(earliestLimit)) {
+        backfillStart = earliestLimit;
+      }
+
+      // 2. Materialize & auto-accept untouched past days up to yesterday
+      for (
+        var d = backfillStart;
+        d.isBefore(todayMidnight);
+        d = d.add(const Duration(days: 1))
+      ) {
+        await _dao.materializeForDate(d);
+        autoLoggedCount += await _dao.acceptPendingForDate(
+          d,
+          logTimestamp: DateTime(
+            d.year,
+            d.month,
+            d.day,
+            checkInHour,
+            checkInMinute,
+          ),
+        );
+      }
     }
 
-    // Also resolve any lingering pending rows older than backfillStart
+    // Also resolve any lingering pending rows older than today (even if items were disabled)
     final olderPending = await _dao.getPendingOccurrencesBefore(todayMidnight);
     final olderDates = olderPending
         .map((o) => WeeklyRoutineDao.normalizeMidnight(o.occurrenceDate))
@@ -273,7 +279,9 @@ class RoutineLogic {
     }
 
     // 3. Materialize today and auto-commit if at or past evening check-in time
-    await _dao.materializeForDate(todayMidnight);
+    if (enabledItems.isNotEmpty) {
+      await _dao.materializeForDate(todayMidnight);
+    }
     if (isAtOrPastCheckInTime(now, checkInHour, checkInMinute)) {
       autoLoggedCount += await _dao.acceptPendingForDate(
         todayMidnight,
@@ -305,8 +313,15 @@ class RoutineLogic {
         nowOverride ?? DateTime.now(),
       );
 
-      String? title;
-      String? body;
+      final lang = prefs.getString('language_code') ?? 'en';
+      String title = AppTranslations.getText(
+        lang,
+        'evening_checkin_default_title',
+      );
+      String body = AppTranslations.getText(
+        lang,
+        'evening_checkin_default_body',
+      );
       if (!isPaused) {
         final occs = await _dao.getOccurrencesForDate(today);
         final active = occs.where((o) => o.status != 'skipped').toList();
@@ -315,9 +330,14 @@ class RoutineLogic {
             0.0,
             (sum, o) => sum + o.plannedAmount,
           );
-          title = 'Evening Check-In: ${total.toStringAsFixed(0)} ETB tracked';
-          body =
-              'Your ${active.length} routine items are tracked today. Tap to adjust or add extras.';
+          title = AppTranslations.getText(
+            lang,
+            'evening_checkin_notif_title',
+          ).replaceAll('{amount}', formatEditableAmount(total));
+          body = AppTranslations.getText(
+            lang,
+            'evening_checkin_notif_body',
+          ).replaceAll('{count}', active.length.toString());
         }
       }
 

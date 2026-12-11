@@ -46,16 +46,18 @@ class SmsController {
       return;
     }
 
-    final expenseDao = _ref.read(expenseDaoProvider);
-    await SmsListenerService().startListening(expenseDao: expenseDao);
+    await SmsListenerService().startListening(
+      resolveExpenseDao: () => _ref.read(expenseDaoProvider),
+    );
   }
 
   Future<bool> enableAndStart() async {
     final status = await Permission.sms.request();
     if (!status.isGranted) return false;
     await _ref.read(smsTrackingEnabledProvider.notifier).setEnabled(true);
-    final expenseDao = _ref.read(expenseDaoProvider);
-    await SmsListenerService().startListening(expenseDao: expenseDao);
+    await SmsListenerService().startListening(
+      resolveExpenseDao: () => _ref.read(expenseDaoProvider),
+    );
     return true;
   }
 

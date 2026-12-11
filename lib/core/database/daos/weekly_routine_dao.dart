@@ -354,6 +354,29 @@ class WeeklyRoutineDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
+  Future<RoutineOccurrence?> getOccurrenceByLoggedExpenseId(int expenseId) {
+    return (select(
+      routineOccurrences,
+    )..where((t) => t.loggedExpenseId.equals(expenseId))).getSingleOrNull();
+  }
+
+  Future<void> relinkOccurrenceExpense({
+    required int occurrenceId,
+    required int expenseId,
+    required String status,
+    DateTime? resolvedAt,
+  }) async {
+    await (update(
+      routineOccurrences,
+    )..where((t) => t.id.equals(occurrenceId))).write(
+      RoutineOccurrencesCompanion(
+        status: Value(status),
+        loggedExpenseId: Value(expenseId),
+        resolvedAt: Value(resolvedAt),
+      ),
+    );
+  }
+
   /// Re-enables a skipped occurrence (either accepting immediately if [commitNow]
   /// or returning it to pending).
   Future<void> restoreSkippedOccurrence(

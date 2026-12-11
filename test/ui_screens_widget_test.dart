@@ -63,6 +63,13 @@ void main() {
       expect(find.text('Gemini 2.5 Flash'), findsOneWidget);
       expect(find.text('Gemini 2.5 Pro'), findsOneWidget);
       expect(find.text('Fastest • Default'), findsOneWidget);
+      expect(find.text('Remove Key'), findsOneWidget);
+      expect(find.text('Save API Key'), findsNothing);
+
+      // Typing a replacement key reveals the Save API Key button
+      await tester.enterText(find.byType(TextField), 'AIzaReplacementKey123');
+      await tester.pump();
+      expect(find.text('Save API Key'), findsOneWidget);
     },
   );
 

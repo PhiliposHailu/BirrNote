@@ -50,6 +50,16 @@ class SpendingPower {
   });
 }
 
+EtDatetime _toEtNoon(DateTime d) {
+  final noon = DateTime(d.year, d.month, d.day, 12);
+  return EtDatetime.fromMillisecondsSinceEpoch(noon.millisecondsSinceEpoch);
+}
+
+DateTime _fromEtMidnight(EtDatetime et) {
+  final noon = DateTime.fromMillisecondsSinceEpoch(et.moment + 43200000);
+  return DateTime(noon.year, noon.month, noon.day);
+}
+
 final budgetEngineProvider = Provider<SpendingPower>((ref) {
   final activeBudgetAsync = ref.watch(activeBudgetStreamProvider);
   final expensesAsync = ref.watch(allExpensesStreamProvider);
@@ -116,22 +126,14 @@ final budgetEngineProvider = Provider<SpendingPower>((ref) {
     nextCycleStart = currentCycleStart.add(const Duration(days: 7));
   } else if (period == 'Monthly') {
     if (calendarType == CalendarType.ethiopian) {
-      final etNow = EtDatetime.fromMillisecondsSinceEpoch(
-        nowMidnight.millisecondsSinceEpoch,
-      );
-      currentCycleStart = DateTime.fromMillisecondsSinceEpoch(
-        EtDatetime(year: etNow.year, month: etNow.month, day: 1).moment,
+      final etNow = _toEtNoon(nowMidnight);
+      currentCycleStart = _fromEtMidnight(
+        EtDatetime(year: etNow.year, month: etNow.month, day: 1),
       );
       nextCycleStart = etNow.month == 13
-          ? DateTime.fromMillisecondsSinceEpoch(
-              EtDatetime(year: etNow.year + 1, month: 1, day: 1).moment,
-            )
-          : DateTime.fromMillisecondsSinceEpoch(
-              EtDatetime(
-                year: etNow.year,
-                month: etNow.month + 1,
-                day: 1,
-              ).moment,
+          ? _fromEtMidnight(EtDatetime(year: etNow.year + 1, month: 1, day: 1))
+          : _fromEtMidnight(
+              EtDatetime(year: etNow.year, month: etNow.month + 1, day: 1),
             );
     } else {
       currentCycleStart = DateTime(nowMidnight.year, nowMidnight.month, 1);
@@ -139,23 +141,15 @@ final budgetEngineProvider = Provider<SpendingPower>((ref) {
     }
   } else if (period == 'Quarterly') {
     if (calendarType == CalendarType.ethiopian) {
-      final etNow = EtDatetime.fromMillisecondsSinceEpoch(
-        nowMidnight.millisecondsSinceEpoch,
-      );
+      final etNow = _toEtNoon(nowMidnight);
       final quarterMonth = ((etNow.month - 1) ~/ 3) * 3 + 1;
-      currentCycleStart = DateTime.fromMillisecondsSinceEpoch(
-        EtDatetime(year: etNow.year, month: quarterMonth, day: 1).moment,
+      currentCycleStart = _fromEtMidnight(
+        EtDatetime(year: etNow.year, month: quarterMonth, day: 1),
       );
       nextCycleStart = (quarterMonth + 3 > 13)
-          ? DateTime.fromMillisecondsSinceEpoch(
-              EtDatetime(year: etNow.year + 1, month: 1, day: 1).moment,
-            )
-          : DateTime.fromMillisecondsSinceEpoch(
-              EtDatetime(
-                year: etNow.year,
-                month: quarterMonth + 3,
-                day: 1,
-              ).moment,
+          ? _fromEtMidnight(EtDatetime(year: etNow.year + 1, month: 1, day: 1))
+          : _fromEtMidnight(
+              EtDatetime(year: etNow.year, month: quarterMonth + 3, day: 1),
             );
     } else {
       final quarterMonth = ((nowMidnight.month - 1) ~/ 3) * 3 + 1;
@@ -164,14 +158,12 @@ final budgetEngineProvider = Provider<SpendingPower>((ref) {
     }
   } else if (period == 'Yearly') {
     if (calendarType == CalendarType.ethiopian) {
-      final etNow = EtDatetime.fromMillisecondsSinceEpoch(
-        nowMidnight.millisecondsSinceEpoch,
+      final etNow = _toEtNoon(nowMidnight);
+      currentCycleStart = _fromEtMidnight(
+        EtDatetime(year: etNow.year, month: 1, day: 1),
       );
-      currentCycleStart = DateTime.fromMillisecondsSinceEpoch(
-        EtDatetime(year: etNow.year, month: 1, day: 1).moment,
-      );
-      nextCycleStart = DateTime.fromMillisecondsSinceEpoch(
-        EtDatetime(year: etNow.year + 1, month: 1, day: 1).moment,
+      nextCycleStart = _fromEtMidnight(
+        EtDatetime(year: etNow.year + 1, month: 1, day: 1),
       );
     } else {
       currentCycleStart = DateTime(nowMidnight.year, 1, 1);

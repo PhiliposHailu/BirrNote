@@ -30,7 +30,7 @@ class EveningReviewSheet extends ConsumerWidget {
   ) async {
     final titleController = TextEditingController(text: occ.plannedTitle);
     final amountController = TextEditingController(
-      text: occ.plannedAmount.toStringAsFixed(0),
+      text: formatEditableAmount(occ.plannedAmount),
     );
     String selectedCategory = occ.plannedCategory;
     String? errorText;

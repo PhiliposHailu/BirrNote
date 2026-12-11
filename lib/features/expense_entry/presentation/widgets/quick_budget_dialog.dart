@@ -40,7 +40,7 @@ class _QuickBudgetDialogState extends ConsumerState<QuickBudgetDialog> {
         ? widget.initialPeriod!
         : 'Weekly';
     if (widget.initialAmount != null && widget.initialAmount! > 0) {
-      _amountController.text = widget.initialAmount!.toStringAsFixed(0);
+      _amountController.text = formatEditableAmount(widget.initialAmount!);
     }
   }
 
@@ -135,8 +135,8 @@ class _QuickBudgetDialogState extends ConsumerState<QuickBudgetDialog> {
               ),
               onPressed: () async {
                 final controller = ref.read(budgetControllerProvider);
-                Navigator.pop(context);
                 await controller.deleteBudget();
+                if (context.mounted) Navigator.pop(context);
               },
             ),
           ],
@@ -157,8 +157,8 @@ class _QuickBudgetDialogState extends ConsumerState<QuickBudgetDialog> {
               return;
             }
             final controller = ref.read(budgetControllerProvider);
-            Navigator.pop(context);
             await controller.setBudget(limit, _selectedPeriod);
+            if (context.mounted) Navigator.pop(context);
           },
           child: Text(ref.watch(trProvider('save'))),
         ),

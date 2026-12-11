@@ -256,6 +256,12 @@ class AppTranslations {
       'fri_short': "F",
       'sat_short': "S",
       'sun_short': "S",
+      'evening_checkin_notif_title': "Evening Check-In: {amount} ETB tracked",
+      'evening_checkin_notif_body':
+          "Your {count} routine items are tracked today. Tap to adjust or add extras.",
+      'evening_checkin_default_title': "Evening Check-In 📝",
+      'evening_checkin_default_body':
+          "Review your spending or add today's extras in BirrNote.",
     },
     'am': {
       'use_ai_parsing': "በኤአይ ወጪዎችን መተንተን",
@@ -496,6 +502,12 @@ class AppTranslations {
       'fri_short': "ዓ",
       'sat_short': "ቅ",
       'sun_short': "እ",
+      'evening_checkin_notif_title': "የምሽት ማረጋገጫ፡ {amount} ብር ተመዝግቧል",
+      'evening_checkin_notif_body':
+          "የዛሬ {count} መደበኛ ወጪዎችዎ ተመዝግበዋል። ለማስተካከል ወይም ተጨማሪ ለመመዝገብ ይንኩ።",
+      'evening_checkin_default_title': "የምሽት ማረጋገጫ 📝",
+      'evening_checkin_default_body':
+          "የዛሬ ወጪዎን ይገምግሙ ወይም ተጨማሪ ወጪ በBirrNote ይመዝግቡ።",
     },
     'om': {
       'use_ai_parsing': "Gargaarsa AI'n Baasii Xiinxaluu",
@@ -749,6 +761,13 @@ class AppTranslations {
       'fri_short': "J",
       'sat_short': "S",
       'sun_short': "D",
+      'evening_checkin_notif_title':
+          "Mirkaneessa Galgalaa: ETB {amount} galmaa'eera",
+      'evening_checkin_notif_body':
+          "Baasiin idilee har'aa {count} galmaa'eera. Sirreessuuf ykn dabaluuf tuqi.",
+      'evening_checkin_default_title': "Mirkaneessa Galgalaa 📝",
+      'evening_checkin_default_body':
+          "Baasii har'aa gamaaggami ykn BirrNote keessatti dabalata galmeessi.",
     },
     'ti': {
       'use_ai_parsing': "ብኤአይ ወጻኢታት ምትሕልላፍ",
@@ -985,6 +1004,12 @@ class AppTranslations {
       'fri_short': "ዓ",
       'sat_short': "ቀ",
       'sun_short': "ሰ",
+      'evening_checkin_notif_title': "ምሸታዊ ምርግጋጽ፡ {amount} ብር ተመዝጊቡ",
+      'evening_checkin_notif_body':
+          "ናይ ሎሚ {count} ቀዋሚ ወጻኢታትኩም ተመዝጊቦም። ንምስትኽኻል ወይ ተወሳኺ ንምውሳኽ ጠውቑ።",
+      'evening_checkin_default_title': "ምሸታዊ ምርግጋጽ 📝",
+      'evening_checkin_default_body':
+          "ናይ ሎሚ ወጻኢታትኩም ርኣዩ ወይ ተወሳኺ ኣብ BirrNote መዝግቡ።",
     },
   };
 

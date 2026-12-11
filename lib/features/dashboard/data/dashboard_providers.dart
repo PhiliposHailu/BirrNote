@@ -195,6 +195,7 @@ final trendTotalsProvider = StreamProvider<List<TrendBarData>>((ref) {
   final expenseDao = ref.watch(expenseDaoProvider);
   final activeFilter = ref.watch(timeFilterProvider);
   final calendarType = ref.watch(calendarTypeProvider);
+  ref.watch(todayProvider);
   final isEthiopian = calendarType == CalendarType.ethiopian;
 
   if (activeFilter == 'This Month') {

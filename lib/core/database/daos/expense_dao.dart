@@ -21,12 +21,21 @@ class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
     return into(expenses).insert(companion);
   }
 
-  // 3. Delete expense (atomic with linked amortizations)
+  // 3. Delete expense (atomic with linked amortizations & routine occurrences)
   Future<int> deleteExpense(int id) async {
     return transaction(() async {
       await (delete(
         db.amortizations,
       )..where((tbl) => tbl.expenseId.equals(id))).go();
+      await (update(
+        db.routineOccurrences,
+      )..where((tbl) => tbl.loggedExpenseId.equals(id))).write(
+        RoutineOccurrencesCompanion(
+          status: const Value('skipped'),
+          loggedExpenseId: const Value(null),
+          resolvedAt: Value(DateTime.now()),
+        ),
+      );
       return (delete(expenses)..where((tbl) => tbl.id.equals(id))).go();
     });
   }
@@ -37,9 +46,13 @@ class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
     )..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
   }
 
-  // 3.5 Update expense
-  Future<bool> updateExpense(ExpensesCompanion companion) {
-    return update(expenses).replace(companion);
+  // 3.5 Update expense (preserves omitted columns such as source & txnRef)
+  Future<bool> updateExpense(ExpensesCompanion companion) async {
+    if (!companion.id.present) return false;
+    final updatedRows = await (update(
+      expenses,
+    )..where((tbl) => tbl.id.equals(companion.id.value))).write(companion);
+    return updatedRows > 0;
   }
 
   // 3.6 Check duplicate transaction reference (for SMS tracking)

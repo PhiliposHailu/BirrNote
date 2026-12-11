@@ -14,6 +14,24 @@ class GeminiKeySheet extends ConsumerStatefulWidget {
 
 class _GeminiKeySheetState extends ConsumerState<GeminiKeySheet> {
   final _keyController = TextEditingController();
+  bool _hasDraftKey = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _keyController.addListener(() {
+      final hasDraft = _keyController.text.trim().isNotEmpty;
+      if (hasDraft != _hasDraftKey && mounted) {
+        setState(() => _hasDraftKey = hasDraft);
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final models =
+          ref.read(availableModelsProvider).valueOrNull ?? kDefaultGeminiModels;
+      ref.read(selectedModelProvider.notifier).ensureValidSelection(models);
+    });
+  }
 
   void _saveKey() {
     final text = _keyController.text.trim();
@@ -65,6 +83,16 @@ class _GeminiKeySheetState extends ConsumerState<GeminiKeySheet> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<List<GeminiModelInfo>>>(availableModelsProvider, (
+      _,
+      next,
+    ) {
+      final list = next.valueOrNull;
+      if (list != null && list.isNotEmpty) {
+        ref.read(selectedModelProvider.notifier).ensureValidSelection(list);
+      }
+    });
+
     final currentKey = ref.watch(apiKeyProvider);
     final hasKey = currentKey != null && currentKey.isNotEmpty;
     final availableModelsAsync = ref.watch(availableModelsProvider);
@@ -77,14 +105,6 @@ class _GeminiKeySheetState extends ConsumerState<GeminiKeySheet> {
     final activeModelId = hasActiveInList
         ? selectedModel
         : (models.isNotEmpty ? models.first.id : kDefaultModelId);
-
-    if (!hasActiveInList && models.isNotEmpty) {
-      Future.microtask(
-        () => ref
-            .read(selectedModelProvider.notifier)
-            .ensureValidSelection(models),
-      );
-    }
 
     return Padding(
       padding: EdgeInsets.only(
@@ -351,7 +371,7 @@ class _GeminiKeySheetState extends ConsumerState<GeminiKeySheet> {
               ),
               const SizedBox(height: 16),
 
-              if (!hasKey)
+              if (!hasKey || _hasDraftKey)
                 FilledButton(
                   onPressed: _saveKey,
                   style: FilledButton.styleFrom(
@@ -368,6 +388,8 @@ class _GeminiKeySheetState extends ConsumerState<GeminiKeySheet> {
                     ),
                   ),
                 ),
+
+              if (hasKey && _hasDraftKey) const SizedBox(height: 10),
 
               if (hasKey)
                 OutlinedButton(

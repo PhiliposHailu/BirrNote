@@ -12,21 +12,32 @@ class SmsListenerService {
 
   bool _isListening = false;
   bool get isListening => _isListening;
+  ExpenseDao Function()? _resolveDao;
+  ExpenseDao? _fallbackDao;
 
   /// Starts listening to incoming SMS using EasySmsReceiver
   Future<void> startListening({
-    required ExpenseDao expenseDao,
+    ExpenseDao? expenseDao,
+    ExpenseDao Function()? resolveExpenseDao,
     Future<void> Function(ParsedBankSms)? onParsedTransaction,
   }) async {
+    if (resolveExpenseDao != null) {
+      _resolveDao = resolveExpenseDao;
+    }
+    if (expenseDao != null) {
+      _fallbackDao = expenseDao;
+    }
     if (_isListening) return;
 
     try {
       EasySmsReceiver.instance.listenIncomingSms(
         onNewMessage: (SmsMessage message) async {
+          final activeDao = _resolveDao?.call() ?? _fallbackDao;
+          if (activeDao == null) return;
           await handleIncomingMessage(
             sender: message.address,
             body: message.body,
-            expenseDao: expenseDao,
+            expenseDao: activeDao,
             onParsedTransaction: onParsedTransaction,
           );
         },
@@ -40,6 +51,8 @@ class SmsListenerService {
 
   /// Stops listening to incoming SMS
   void stopListening() {
+    _resolveDao = null;
+    _fallbackDao = null;
     if (!_isListening) return;
     try {
       EasySmsReceiver.instance.stopListenIncomingSms();

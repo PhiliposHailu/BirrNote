@@ -15,9 +15,10 @@ class HistoryScreen extends ConsumerWidget {
     return a.year == b.year && a.month == b.month && a.day == b.day;
   }
 
-  List<DateTime> _generateTimelineDates(DateTime selectedDate) {
-    final today = DateTime.now();
-    final todayMidnight = DateTime(today.year, today.month, today.day);
+  List<DateTime> _generateTimelineDates(
+    DateTime selectedDate,
+    DateTime todayMidnight,
+  ) {
     final selectedMidnight = DateTime(
       selectedDate.year,
       selectedDate.month,
@@ -102,7 +103,7 @@ class HistoryScreen extends ConsumerWidget {
     final isTodaySelected = _isSameDay(selectedDate, todayMidnight);
     final colorScheme = Theme.of(context).colorScheme;
 
-    final timelineDates = _generateTimelineDates(selectedDate);
+    final timelineDates = _generateTimelineDates(selectedDate, todayMidnight);
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const months = [
       'Jan',

@@ -9,6 +9,7 @@ export '../../../core/database/app_database.dart' show Expense;
 import '../../../core/database/daos/amortization_dao.dart';
 import '../../../core/database/daos/category_dao.dart';
 import '../../../core/database/daos/expense_dao.dart';
+import '../../../core/database/daos/weekly_routine_dao.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/network/ai_service.dart';
 
@@ -22,11 +23,29 @@ double? parsePositiveMoney(String raw) {
   return parsed;
 }
 
+/// Formats an editable monetary value without losing fractional digits
+/// (e.g., `60.0` -> `"60"`, `45.5` -> `"45.5"`).
+String formatEditableAmount(double amount) {
+  if (!amount.isFinite) return '';
+  if (amount == amount.truncateToDouble()) {
+    return amount.toStringAsFixed(0);
+  }
+  return amount
+      .toStringAsFixed(2)
+      .replaceFirst(RegExp(r'0+$'), '')
+      .replaceFirst(RegExp(r'\.$'), '');
+}
+
 class DeletedExpenseSnapshot {
   final Expense expense;
   final Amortization? amortization;
+  final RoutineOccurrence? routineOccurrence;
 
-  const DeletedExpenseSnapshot({required this.expense, this.amortization});
+  const DeletedExpenseSnapshot({
+    required this.expense,
+    this.amortization,
+    this.routineOccurrence,
+  });
 }
 
 // StateProvider to track which pending notes have failed their network request
@@ -93,6 +112,7 @@ class ExpenseLogic {
   CategoryDao get categoryDao => ref.read(categoryDaoProvider);
   AiService get aiService => ref.read(aiServiceProvider);
   AmortizationDao get amortizationDao => ref.read(amortizationDaoProvider);
+  WeeklyRoutineDao get weeklyRoutineDao => ref.read(weeklyRoutineDaoProvider);
 
   Future<AiService> _resolveAiService() async {
     var key = aiService.apiKey;
@@ -346,14 +366,20 @@ class ExpenseLogic {
     });
   }
 
-  // 5. ATOMIC DELETE + UNDO SNAPSHOT (Preserves Amortization)
+  // 5. ATOMIC DELETE + UNDO SNAPSHOT (Preserves Amortization & Routine Link)
   Future<DeletedExpenseSnapshot?> deleteExpenseForUndo(int id) async {
     final expense = await expenseDao.getExpenseById(id);
     if (expense == null) return null;
 
     final amortization = await amortizationDao.getAmortizationForExpense(id);
+    final routineOccurrence = await weeklyRoutineDao
+        .getOccurrenceByLoggedExpenseId(id);
     await expenseDao.deleteExpense(id);
-    return DeletedExpenseSnapshot(expense: expense, amortization: amortization);
+    return DeletedExpenseSnapshot(
+      expense: expense,
+      amortization: amortization,
+      routineOccurrence: routineOccurrence,
+    );
   }
 
   Future<void> restoreDeletedExpense(DeletedExpenseSnapshot snapshot) async {
@@ -362,6 +388,14 @@ class ExpenseLogic {
       if (snapshot.amortization != null) {
         await amortizationDao.insertAmortization(
           snapshot.amortization!.toCompanion(true),
+        );
+      }
+      if (snapshot.routineOccurrence != null) {
+        await weeklyRoutineDao.relinkOccurrenceExpense(
+          occurrenceId: snapshot.routineOccurrence!.id,
+          expenseId: snapshot.expense.id,
+          status: snapshot.routineOccurrence!.status,
+          resolvedAt: snapshot.routineOccurrence!.resolvedAt,
         );
       }
     });
