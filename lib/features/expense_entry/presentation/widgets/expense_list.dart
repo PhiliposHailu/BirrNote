@@ -1,20 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/database/database_provider.dart';
-import '../../data/expense_providers.dart';
 import '../../../../core/utils/locale_provider.dart';
-import 'package:abushakir/abushakir.dart';
-import '../../../../core/utils/calendar_type_provider.dart';
+import '../../data/expense_providers.dart';
 import 'manual_entry_sheet.dart';
 
 class ExpenseList extends ConsumerWidget {
   const ExpenseList({super.key});
 
+  String _formatTime(DateTime dt) {
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  String? _sourceLabel(String source) {
+    switch (source) {
+      case 'sms_telebirr':
+        return 'Telebirr';
+      case 'sms_cbe':
+        return 'CBE';
+      case 'routine':
+        return 'Routine';
+      default:
+        return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final expensesStream = ref.watch(expensesStreamProvider);
     final failedAiNotes = ref.watch(failedAiNotesProvider);
-    final calendarType = ref.watch(calendarTypeProvider);
+    final colorScheme = Theme.of(context).colorScheme;
 
     return expensesStream.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -23,73 +39,70 @@ class ExpenseList extends ConsumerWidget {
       data: (expenses) {
         if (expenses.isEmpty) {
           return Center(
-            child: Text(
-              ref.watch(trProvider('no_spending_logged_today_start')),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                ref.watch(trProvider('no_spending_logged_today_start')),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colorScheme.onSurfaceVariant),
+              ),
             ),
           );
         }
 
         return ListView.builder(
-          reverse: true, // Newest at the bottom
+          reverse: true,
           itemCount: expenses.length,
           itemBuilder: (context, index) {
             final expense = expenses.reversed.toList()[index];
+            final sourceTag = _sourceLabel(expense.source);
 
-            // THE HCI MAGIC: Wrap the ListTile in a Dismissible widget
             return Dismissible(
-              // Each item MUST have a completely unique key for the animation to work
               key: ValueKey(expense.id),
-
-              // Only allow swiping from right to left (HCI Standard for deletion)
               direction: DismissDirection.endToStart,
-
-              // The red background with a trash can icon that shows during the swipe
               background: Container(
-                color: Colors.red.shade100,
+                color: colorScheme.errorContainer,
                 alignment: Alignment.centerRight,
                 padding: const EdgeInsets.only(right: 20),
-                child: Icon(Icons.delete_outline, color: Colors.red.shade900),
+                child: Icon(
+                  Icons.delete_outline,
+                  color: colorScheme.onErrorContainer,
+                ),
               ),
-
-              // What happens when they finish swiping
               onDismissed: (direction) async {
-                final expenseDao = ref.read(expenseDaoProvider);
+                final logic = ref.read(expenseLogicProvider);
+                final snapshot = await logic.deleteExpenseForUndo(expense.id);
+                if (snapshot == null) return;
 
-                // 1. SILENT DELETE: Delete it from SQLite immediately
-                await expenseDao.deleteExpense(expense.id);
-
-                // 2. THE SAFETY NET: Show the SnackBar with an Undo button
                 if (context.mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).clearSnackBars(); // Dismiss old SnackBars
-
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  final messenger = ScaffoldMessenger.of(context);
+                  messenger.clearSnackBars();
+                  messenger.showSnackBar(
                     SnackBar(
                       content: Text(
-                        '${ref.watch(trProvider('deleted'))}"${expense.rawNote}"',
+                        '${ref.read(trProvider('deleted'))}"${expense.rawNote}"',
                       ),
                       action: SnackBarAction(
-                        label: 'Undo',
+                        label: ref.read(trProvider('undo')),
                         onPressed: () async {
-                          // THE UNDO: Re-insert the exact copy back into SQLite!
-                          // .toCompanion(true) tells Drift to keep its original ID
-                          await expenseDao.insertExpense(
-                            expense.toCompanion(true),
-                          );
+                          await logic.restoreDeletedExpense(snapshot);
                         },
                       ),
                     ),
                   );
                 }
               },
-
               child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 onTap: () {
                   if (!expense.isPendingAi) {
                     showModalBottomSheet(
                       context: context,
                       isScrollControlled: true,
+                      useSafeArea: true,
                       builder: (context) =>
                           ManualEntrySheet(existingExpense: expense),
                     );
@@ -100,33 +113,81 @@ class ExpenseList extends ConsumerWidget {
                         expense.rawNote,
                         style: const TextStyle(fontStyle: FontStyle.italic),
                       )
-                    : Text(
-                        '${expense.category} - ${expense.amount.toStringAsFixed(2)} ETB',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                    : Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              expense.rawNote,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${expense.amount.toStringAsFixed(2)} ETB',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ],
                       ),
-
                 subtitle: expense.isPendingAi
                     ? Text(
-                        '${ref.watch(trProvider('waiting_for_ai'))}${calendarType == CalendarType.ethiopian ? EtDatetime.fromMillisecondsSinceEpoch(expense.date.millisecondsSinceEpoch).toString().split('.')[0] : expense.date.toString().split('.')[0]}',
+                        '${ref.watch(trProvider('waiting_for_ai'))}${_formatTime(expense.date)}',
+                        style: TextStyle(color: colorScheme.onSurfaceVariant),
                       )
-                    : Text(
-                        '${ref.watch(trProvider('note_prefix'))}${expense.rawNote}${ref.watch(trProvider('qty_prefix'))}${expense.quantity}',
+                    : Wrap(
+                        spacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            expense.quantity > 1
+                                ? '${expense.category} × ${expense.quantity}'
+                                : expense.category,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (sourceTag != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colorScheme.secondaryContainer,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                sourceTag,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: colorScheme.onSecondaryContainer,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-
                 trailing: expense.isPendingAi
                     ? (failedAiNotes.contains(expense.id)
-                          // If it actually failed, show the red retry button!
                           ? IconButton(
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.sync_problem,
-                                color: Colors.red,
+                                color: colorScheme.error,
                               ),
-                              tooltip: 'Retry AI Parsing',
+                              tooltip: ref.watch(
+                                trProvider('retrying_ai_sync'),
+                              ),
                               onPressed: () {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      ref.watch(trProvider('retrying_ai_sync')),
+                                      ref.read(trProvider('retrying_ai_sync')),
                                     ),
                                   ),
                                 );
@@ -135,7 +196,6 @@ class ExpenseList extends ConsumerWidget {
                                     .syncPendingNotes();
                               },
                             )
-                          // Otherwise, show the spinning indicator!
                           : const Padding(
                               padding: EdgeInsets.all(12.0),
                               child: SizedBox(
@@ -143,11 +203,10 @@ class ExpenseList extends ConsumerWidget {
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.orange,
                                 ),
                               ),
                             ))
-                    : const Icon(Icons.check_circle, color: Colors.green),
+                    : null,
               ),
             );
           },

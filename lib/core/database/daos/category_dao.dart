@@ -7,7 +7,7 @@ part 'category_dao.g.dart';
 @DriftAccessor(tables: [CategoryOptions])
 class CategoryDao extends DatabaseAccessor<AppDatabase>
     with _$CategoryDaoMixin {
-  CategoryDao(AppDatabase db) : super(db);
+  CategoryDao(super.db);
 
   // 1. Watch categories sorted by orderIndex ascending!
   Stream<List<String>> watchCategoryNames() {

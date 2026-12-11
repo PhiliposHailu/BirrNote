@@ -84,10 +84,10 @@ class _TimeRollerColumnState extends State<TimeRollerColumn> {
                     textAlign: TextAlign.center,
                     autofocus: true,
                     maxLength: 2,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 32,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                     decoration: const InputDecoration(
                       counterText: '',
@@ -153,7 +153,8 @@ class _TimeRollerColumnState extends State<TimeRollerColumn> {
                                 fontWeight: isSelected
                                     ? FontWeight.bold
                                     : FontWeight.normal,
-                                color: Colors.white.withValues(alpha: opacity),
+                                color: Theme.of(context).colorScheme.onSurface
+                                    .withValues(alpha: opacity),
                               ),
                             ),
                           ),

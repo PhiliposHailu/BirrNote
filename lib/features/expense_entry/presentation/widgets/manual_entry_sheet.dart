@@ -1,11 +1,13 @@
+import 'package:abushakir/abushakir.dart';
+import 'package:ethiopian_datetime_picker/ethiopian_datetime_picker.dart'
+    as et_picker;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../data/expense_providers.dart';
-import '../../../settings/data/category_providers.dart';
-import '../../../../core/utils/locale_provider.dart';
-import '../../../../core/database/app_database.dart';
-import '../../../../core/database/database_provider.dart';
 import '../../../../core/sms/sms_models.dart';
+import '../../../../core/utils/calendar_type_provider.dart';
+import '../../../../core/utils/locale_provider.dart';
+import '../../../settings/data/category_providers.dart';
+import '../../data/expense_providers.dart';
 
 class ManualEntrySheet extends ConsumerStatefulWidget {
   final DateTime? initialDate;
@@ -28,6 +30,8 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
   final _customDaysController = TextEditingController();
 
   String? _selectedCategory;
+  String? _amountError;
+  late DateTime _selectedDate;
   int _quantity = 1;
   bool _isAmortized = false;
   int _amortizeDays = 7;
@@ -43,17 +47,23 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
       _noteController.text = expense.rawNote;
       _selectedCategory = expense.category;
       _quantity = expense.quantity;
+      _selectedDate = expense.date;
       _checkExistingAmortization();
     } else if (widget.initialSms != null) {
       final sms = widget.initialSms!;
       _amountController.text = sms.amount.toStringAsFixed(2);
       _noteController.text = sms.merchant;
       _selectedCategory = sms.suggestedCategory;
+      _selectedDate = sms.timestamp;
+    } else {
+      _selectedDate = widget.initialDate ?? DateTime.now();
     }
   }
 
   void _onAmountChanged() {
-    if (_isAmortized) {
+    if (_amountError != null) {
+      setState(() => _amountError = null);
+    } else if (_isAmortized) {
       setState(() {});
     }
   }
@@ -61,7 +71,7 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
   Future<void> _checkExistingAmortization() async {
     if (widget.existingExpense != null) {
       final amort = await ref
-          .read(amortizationDaoProvider)
+          .read(expenseLogicProvider)
           .getAmortizationForExpense(widget.existingExpense!.id);
       if (amort != null && mounted) {
         setState(() {
@@ -75,15 +85,106 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
     }
   }
 
-  void _submit() {
-    final amountText = _amountController.text;
-    if (amountText.isEmpty || _selectedCategory == null) return;
+  Future<void> _pickDate(CalendarType calendarType) async {
+    if (calendarType == CalendarType.ethiopian) {
+      final noonCurrent = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day,
+        12,
+      );
+      final etCurrent = EtDatetime.fromMillisecondsSinceEpoch(
+        noonCurrent.millisecondsSinceEpoch,
+      );
+      final picked = await et_picker.showETDatePicker(
+        context: context,
+        initialDate: et_picker.ETDateTime(
+          etCurrent.year,
+          etCurrent.month,
+          etCurrent.day,
+        ),
+        firstDate: et_picker.ETDateTime(2010, 1, 1),
+        lastDate: et_picker.ETDateTime(2030, 13, 6),
+      );
+      if (picked != null && mounted) {
+        final etDate = EtDatetime(
+          year: picked.year,
+          month: picked.month,
+          day: picked.day,
+        );
+        final noon = DateTime.fromMillisecondsSinceEpoch(
+          etDate.moment + 43200000,
+        );
+        setState(() {
+          _selectedDate = DateTime(
+            noon.year,
+            noon.month,
+            noon.day,
+            _selectedDate.hour,
+            _selectedDate.minute,
+          );
+        });
+      }
+    } else {
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: _selectedDate,
+        firstDate: DateTime(2020),
+        lastDate: DateTime(2030),
+      );
+      if (picked != null && mounted) {
+        setState(() {
+          _selectedDate = DateTime(
+            picked.year,
+            picked.month,
+            picked.day,
+            _selectedDate.hour,
+            _selectedDate.minute,
+          );
+        });
+      }
+    }
+  }
 
-    final amount = double.tryParse(amountText) ?? 0.0;
+  String _formatDateLabel(DateTime date, CalendarType calendarType) {
+    if (calendarType == CalendarType.ethiopian) {
+      final noon = DateTime(date.year, date.month, date.day, 12);
+      final et = EtDatetime.fromMillisecondsSinceEpoch(
+        noon.millisecondsSinceEpoch,
+      );
+      return '${et.monthGeez ?? et.month} ${et.day}, ${et.year}';
+    }
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${months[date.month - 1]} ${date.day}, ${date.year}';
+  }
+
+  Future<void> _submit() async {
+    final amount = parsePositiveMoney(_amountController.text);
+    if (amount == null) {
+      setState(() {
+        _amountError = ref.read(trProvider('amount_required_error'));
+      });
+      return;
+    }
+    if (_selectedCategory == null) return;
+
     final amortizeDaysToPass = _isAmortized ? _amortizeDays : null;
 
     if (widget.existingExpense != null) {
-      ref
+      await ref
           .read(expenseLogicProvider)
           .editExpense(
             id: widget.existingExpense!.id,
@@ -91,25 +192,27 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
             category: _selectedCategory!,
             quantity: _quantity,
             note: _noteController.text,
-            date: widget.existingExpense!.date,
+            date: _selectedDate,
             amortizeDays: amortizeDaysToPass,
           );
     } else {
-      ref
+      await ref
           .read(expenseLogicProvider)
           .addManualExpense(
             amount: amount,
             category: _selectedCategory!,
             quantity: _quantity,
             note: _noteController.text,
-            date: widget.initialDate ?? widget.initialSms?.timestamp,
+            date: _selectedDate,
             amortizeDays: amortizeDaysToPass,
             source: widget.initialSms?.source ?? 'manual',
             txnRef: widget.initialSms?.txnRef,
           );
     }
 
-    Navigator.of(context).pop();
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -125,6 +228,8 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final categoriesStream = ref.watch(categoryNamesStreamProvider);
+    final calendarType = ref.watch(calendarTypeProvider);
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -141,7 +246,7 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
             children: [
               Text(
                 widget.existingExpense != null
-                    ? "Edit Expense"
+                    ? ref.watch(trProvider('edit_expense'))
                     : ref.watch(trProvider('manual_entry')),
                 style: const TextStyle(
                   fontSize: 20,
@@ -158,13 +263,13 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
                   ),
                   decoration: BoxDecoration(
                     color: widget.initialSms!.source == 'sms_telebirr'
-                        ? Colors.teal.withValues(alpha: 0.12)
-                        : Colors.purple.withValues(alpha: 0.12),
+                        ? Colors.teal.withValues(alpha: 0.14)
+                        : Colors.purple.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: widget.initialSms!.source == 'sms_telebirr'
-                          ? Colors.teal.withValues(alpha: 0.3)
-                          : Colors.purple.withValues(alpha: 0.3),
+                          ? Colors.teal.withValues(alpha: 0.35)
+                          : Colors.purple.withValues(alpha: 0.35),
                     ),
                   ),
                   child: Row(
@@ -192,8 +297,8 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
                                 fontSize: 13,
                                 color:
                                     widget.initialSms!.source == 'sms_telebirr'
-                                    ? Colors.teal.shade800
-                                    : Colors.purple.shade800,
+                                    ? Colors.teal
+                                    : Colors.purple,
                               ),
                             ),
                             if (widget.initialSms!.txnRef != null)
@@ -201,7 +306,7 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
                                 'Ref: ${widget.initialSms!.txnRef}',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Colors.grey.shade600,
+                                  color: colorScheme.onSurfaceVariant,
                                 ),
                               ),
                           ],
@@ -213,19 +318,24 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
               ],
               const SizedBox(height: 16),
 
-              // AMOUNT INPUT
+              // AMOUNT INPUT (ETB badge, inline validation)
               TextField(
                 controller: _amountController,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
                   labelText: ref.watch(trProvider('amount_etb')),
-                  prefixIcon: const Icon(Icons.attach_money),
-                  border: const OutlineInputBorder(),
+                  prefixText: 'ETB ',
+                  prefixStyle: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.primary,
+                  ),
+                  errorText: _amountError,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
               // DYNAMIC CATEGORY DROPDOWN
               categoriesStream.when(
@@ -252,10 +362,9 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
                   }
 
                   return DropdownButtonFormField<String>(
-                    value: _selectedCategory,
+                    initialValue: _selectedCategory,
                     decoration: InputDecoration(
                       labelText: ref.watch(trProvider('category_label')),
-                      border: const OutlineInputBorder(),
                     ),
                     items: availableCategories.map((category) {
                       return DropdownMenuItem(
@@ -271,63 +380,100 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
                   );
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
-              // QUANTITY PICKER
+              // DATE PICKER + QUANTITY ROW
               Row(
                 children: [
-                  Text(
-                    ref.watch(trProvider('quantity_label')),
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.remove_circle_outline),
-                    onPressed: () => setState(
-                      () => _quantity = _quantity > 1 ? _quantity - 1 : 1,
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => _pickDate(calendarType),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHighest.withValues(
+                            alpha: 0.45,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.calendar_today_outlined,
+                              size: 18,
+                              color: colorScheme.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                _formatDateLabel(_selectedDate, calendarType),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  Text(
-                    '$_quantity',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.add_circle_outline),
-                    onPressed: () => setState(() => _quantity++),
+                  const SizedBox(width: 12),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.remove_circle_outline),
+                        onPressed: () => setState(
+                          () => _quantity = _quantity > 1 ? _quantity - 1 : 1,
+                        ),
+                      ),
+                      Text(
+                        '$_quantity',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.add_circle_outline),
+                        onPressed: () => setState(() => _quantity++),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
               // OPTIONAL NOTE
               TextField(
                 controller: _noteController,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
                   labelText: ref.watch(trProvider('note_optional')),
                   hintText: ref.watch(trProvider('eg_lunch')),
-                  border: const OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
               // SPREAD COST (AMORTIZATION) SECTION
               Container(
                 decoration: BoxDecoration(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.35,
+                  ),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: _isAmortized
-                        ? Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.5)
-                        : Theme.of(
-                            context,
-                          ).colorScheme.outlineVariant.withValues(alpha: 0.3),
+                        ? colorScheme.primary.withValues(alpha: 0.5)
+                        : colorScheme.outlineVariant.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Column(
@@ -355,7 +501,6 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
                           children: [
                             const Divider(height: 1),
                             const SizedBox(height: 12),
-                            // PRESET DURATION CHIPS
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
@@ -422,7 +567,6 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
                                   labelText:
                                       '${ref.watch(trProvider('custom_days'))} (${ref.watch(trProvider('days_suffix'))})',
                                   hintText: 'e.g. 5, 21...',
-                                  border: const OutlineInputBorder(),
                                   isDense: true,
                                 ),
                                 onChanged: (val) {
@@ -434,11 +578,12 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
                               ),
                             ],
                             const SizedBox(height: 12),
-                            // LIVE PREVIEW BANNER
                             Builder(
                               builder: (context) {
                                 final amt =
-                                    double.tryParse(_amountController.text) ??
+                                    parsePositiveMoney(
+                                      _amountController.text,
+                                    ) ??
                                     0.0;
                                 final burden = _amortizeDays > 0
                                     ? amt / _amortizeDays
@@ -446,9 +591,7 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
                                 return Container(
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primaryContainer
+                                    color: colorScheme.primaryContainer
                                         .withValues(alpha: 0.5),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
@@ -457,20 +600,16 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
                                       Icon(
                                         Icons.calendar_today_rounded,
                                         size: 18,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.primary,
+                                        color: colorScheme.primary,
                                       ),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
-                                          '✦ ${burden.toStringAsFixed(2)} ETB ${ref.watch(trProvider('per_day'))} ${ref.watch(trProvider('for_duration'))} $_amortizeDays ${ref.watch(trProvider('days_suffix'))}',
+                                          '${burden.toStringAsFixed(2)} ETB ${ref.watch(trProvider('per_day'))} ${ref.watch(trProvider('for_duration'))} $_amortizeDays ${ref.watch(trProvider('days_suffix'))}',
                                           style: TextStyle(
                                             fontWeight: FontWeight.bold,
                                             fontSize: 13,
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.primary,
+                                            color: colorScheme.primary,
                                           ),
                                         ),
                                       ),
@@ -486,16 +625,18 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
-              // SAVE BUTTON
               FilledButton(
                 onPressed: _submit,
-                child: Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: Text(
-                    ref.watch(trProvider('save_expense')),
-                    style: const TextStyle(fontSize: 16),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: Text(
+                  ref.watch(trProvider('save_expense')),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),

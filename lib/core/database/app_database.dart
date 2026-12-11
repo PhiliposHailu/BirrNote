@@ -1,46 +1,55 @@
 import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
-// 1. Import our split Table blueprints
-import 'tables/expenses_table.dart';
-import 'tables/category_options_table.dart';
-import 'tables/budgets_table.dart';
-import 'tables/amortizations_table.dart';
-
-// 2. Import our upcoming DAOs (Repositories)
-import 'daos/expense_dao.dart';
-import 'daos/category_dao.dart';
-import 'daos/budget_dao.dart';
 import 'daos/amortization_dao.dart';
+import 'daos/budget_dao.dart';
+import 'daos/category_dao.dart';
+import 'daos/expense_dao.dart';
+import 'daos/weekly_routine_dao.dart';
+import 'tables/amortizations_table.dart';
+import 'tables/budgets_table.dart';
+import 'tables/category_options_table.dart';
+import 'tables/expenses_table.dart';
+import 'tables/routine_occurrences_table.dart';
+import 'tables/weekly_routine_items_table.dart';
 
 part 'app_database.g.dart';
 
 @DriftDatabase(
-  tables: [Expenses, CategoryOptions, Budgets, Amortizations],
-  daos: [
-    ExpenseDao,
-    CategoryDao,
-    BudgetDao,
-    AmortizationDao,
-  ], // Plugs in our repositories!
+  tables: [
+    Expenses,
+    CategoryOptions,
+    Budgets,
+    Amortizations,
+    WeeklyRoutineItems,
+    RoutineOccurrences,
+  ],
+  daos: [ExpenseDao, CategoryDao, BudgetDao, AmortizationDao, WeeklyRoutineDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
   AppDatabase.forTesting(super.e);
 
+  /// Flushes any WAL frames into the main SQLite file prior to Cloud backup.
+  Future<void> checkpointWal() async {
+    await customStatement('PRAGMA wal_checkpoint(TRUNCATE);');
+  }
+
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
+      beforeOpen: (details) async {
+        await customStatement('PRAGMA foreign_keys = ON');
+      },
       onCreate: (m) async {
         await m.createAll();
 
-        // Seed defaults (Starting orderIndex at 0)
         final defaultCategories = [
           'Food & Drinks',
           'Transport',
@@ -49,10 +58,13 @@ class AppDatabase extends _$AppDatabase {
           'Others',
         ];
 
-        for (final name in defaultCategories) {
-          await into(
-            categoryOptions,
-          ).insert(CategoryOptionsCompanion.insert(name: name));
+        for (int i = 0; i < defaultCategories.length; i++) {
+          await into(categoryOptions).insert(
+            CategoryOptionsCompanion.insert(
+              name: defaultCategories[i],
+              orderIndex: Value(i),
+            ),
+          );
         }
       },
       onUpgrade: (m, from, to) async {
@@ -60,31 +72,24 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(budgets);
         }
 
-        // --- VERSION 2 TO VERSION 3 MIGRATION ---
         if (from < 3) {
-          // 1. Add orderIndex column to CategoryOptions table
           await m.addColumn(categoryOptions, categoryOptions.orderIndex);
-
-          // 2. Add limitAmount and period columns to Budgets table
           await m.addColumn(budgets, budgets.limitAmount);
           await m.addColumn(budgets, budgets.period);
-
-          // 3. THE SENIOR DEV TOUCH:
-          // Copy their old 'weekly_limit' data into the new 'limit_amount' column
-          // so existing users don't lose their saved budget!
           await customStatement(
             'UPDATE budgets SET limit_amount = weekly_limit WHERE limit_amount IS NULL',
           );
         }
 
-        // --- VERSION 3 TO VERSION 4 MIGRATION ---
         if (from < 4) {
-          // 1. Create Amortizations table
           await m.createTable(amortizations);
-
-          // 2. Add source and txnRef columns to Expenses table
           await m.addColumn(expenses, expenses.source);
           await m.addColumn(expenses, expenses.txnRef);
+        }
+
+        if (from < 5) {
+          await m.createTable(weeklyRoutineItems);
+          await m.createTable(routineOccurrences);
         }
       },
     );

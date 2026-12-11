@@ -1,8 +1,9 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abushakir/abushakir.dart';
-import '../../../core/database/database_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/database/database_provider.dart';
 import '../../../core/utils/calendar_type_provider.dart';
+import '../../weekly_routine/data/routine_providers.dart';
 import 'expense_providers.dart';
 
 final activeBudgetStreamProvider = StreamProvider<Budget?>((ref) {
@@ -10,29 +11,75 @@ final activeBudgetStreamProvider = StreamProvider<Budget?>((ref) {
   return budgetDao.watchActiveBudget();
 });
 
+class BudgetController {
+  final Ref _ref;
+  BudgetController(this._ref);
+
+  Future<void> setBudget(double limit, String period) {
+    return _ref.read(budgetDaoProvider).setBudget(limit, period);
+  }
+
+  Future<void> deleteBudget() {
+    return _ref.read(budgetDaoProvider).deleteBudget();
+  }
+}
+
+final budgetControllerProvider = Provider<BudgetController>((ref) {
+  return BudgetController(ref);
+});
+
 class SpendingPower {
   final double todaySpendingPower;
   final double dailyLimit;
   final bool hasBudget;
+  final bool hasError;
   final double totalDailyAmortizedBurden;
   final int activeAmortizationsCount;
+  final double pendingRoutineAmount;
+  final int pendingRoutineCount;
 
   SpendingPower({
     required this.todaySpendingPower,
     required this.dailyLimit,
     required this.hasBudget,
+    this.hasError = false,
     this.totalDailyAmortizedBurden = 0.0,
     this.activeAmortizationsCount = 0,
+    this.pendingRoutineAmount = 0.0,
+    this.pendingRoutineCount = 0,
   });
 }
 
-// THE UPGRADED ENGINE
+EtDatetime _toEtNoon(DateTime d) {
+  final noon = DateTime(d.year, d.month, d.day, 12);
+  return EtDatetime.fromMillisecondsSinceEpoch(noon.millisecondsSinceEpoch);
+}
+
+DateTime _fromEtMidnight(EtDatetime et) {
+  final noon = DateTime.fromMillisecondsSinceEpoch(et.moment + 43200000);
+  return DateTime(noon.year, noon.month, noon.day);
+}
+
 final budgetEngineProvider = Provider<SpendingPower>((ref) {
   final activeBudgetAsync = ref.watch(activeBudgetStreamProvider);
-  // Watching the all-time database stream instead of today-only!
   final expensesAsync = ref.watch(allExpensesStreamProvider);
   final amortizationsAsync = ref.watch(allAmortizationsStreamProvider);
+  final todaysRoutinesAsync = ref.watch(todaysRoutineOccurrencesStreamProvider);
+  final isRoutinePaused = ref.watch(routinePausedProvider);
+  final reserveRoutineBudget = ref.watch(routineReserveBudgetProvider);
   final calendarType = ref.watch(calendarTypeProvider);
+  final nowMidnight = ref.watch(todayProvider);
+
+  if (activeBudgetAsync.hasError ||
+      expensesAsync.hasError ||
+      amortizationsAsync.hasError) {
+    return SpendingPower(
+      todaySpendingPower: 0,
+      dailyLimit: 0,
+      hasBudget: false,
+      hasError: true,
+    );
+  }
 
   if (activeBudgetAsync.isLoading ||
       expensesAsync.isLoading ||
@@ -60,9 +107,6 @@ final budgetEngineProvider = Provider<SpendingPower>((ref) {
   final startDate = budget.startDate;
   final String period = budget.period;
 
-  // 1. DYNAMIC PERIOD MAPPING (THE CALENDAR ENGINE REWRITE)
-  final now = DateTime.now();
-  final nowMidnight = DateTime(now.year, now.month, now.day);
   final startMidnight = DateTime(
     startDate.year,
     startDate.month,
@@ -82,22 +126,14 @@ final budgetEngineProvider = Provider<SpendingPower>((ref) {
     nextCycleStart = currentCycleStart.add(const Duration(days: 7));
   } else if (period == 'Monthly') {
     if (calendarType == CalendarType.ethiopian) {
-      final etNow = EtDatetime.fromMillisecondsSinceEpoch(
-        nowMidnight.millisecondsSinceEpoch,
-      );
-      currentCycleStart = DateTime.fromMillisecondsSinceEpoch(
-        EtDatetime(year: etNow.year, month: etNow.month, day: 1).moment,
+      final etNow = _toEtNoon(nowMidnight);
+      currentCycleStart = _fromEtMidnight(
+        EtDatetime(year: etNow.year, month: etNow.month, day: 1),
       );
       nextCycleStart = etNow.month == 13
-          ? DateTime.fromMillisecondsSinceEpoch(
-              EtDatetime(year: etNow.year + 1, month: 1, day: 1).moment,
-            )
-          : DateTime.fromMillisecondsSinceEpoch(
-              EtDatetime(
-                year: etNow.year,
-                month: etNow.month + 1,
-                day: 1,
-              ).moment,
+          ? _fromEtMidnight(EtDatetime(year: etNow.year + 1, month: 1, day: 1))
+          : _fromEtMidnight(
+              EtDatetime(year: etNow.year, month: etNow.month + 1, day: 1),
             );
     } else {
       currentCycleStart = DateTime(nowMidnight.year, nowMidnight.month, 1);
@@ -105,23 +141,15 @@ final budgetEngineProvider = Provider<SpendingPower>((ref) {
     }
   } else if (period == 'Quarterly') {
     if (calendarType == CalendarType.ethiopian) {
-      final etNow = EtDatetime.fromMillisecondsSinceEpoch(
-        nowMidnight.millisecondsSinceEpoch,
-      );
-      final quarterMonth = ((etNow.month - 1) ~/ 3) * 3 + 1; // 1, 4, 7, 10
-      currentCycleStart = DateTime.fromMillisecondsSinceEpoch(
-        EtDatetime(year: etNow.year, month: quarterMonth, day: 1).moment,
+      final etNow = _toEtNoon(nowMidnight);
+      final quarterMonth = ((etNow.month - 1) ~/ 3) * 3 + 1;
+      currentCycleStart = _fromEtMidnight(
+        EtDatetime(year: etNow.year, month: quarterMonth, day: 1),
       );
       nextCycleStart = (quarterMonth + 3 > 13)
-          ? DateTime.fromMillisecondsSinceEpoch(
-              EtDatetime(year: etNow.year + 1, month: 1, day: 1).moment,
-            )
-          : DateTime.fromMillisecondsSinceEpoch(
-              EtDatetime(
-                year: etNow.year,
-                month: quarterMonth + 3,
-                day: 1,
-              ).moment,
+          ? _fromEtMidnight(EtDatetime(year: etNow.year + 1, month: 1, day: 1))
+          : _fromEtMidnight(
+              EtDatetime(year: etNow.year, month: quarterMonth + 3, day: 1),
             );
     } else {
       final quarterMonth = ((nowMidnight.month - 1) ~/ 3) * 3 + 1;
@@ -130,14 +158,12 @@ final budgetEngineProvider = Provider<SpendingPower>((ref) {
     }
   } else if (period == 'Yearly') {
     if (calendarType == CalendarType.ethiopian) {
-      final etNow = EtDatetime.fromMillisecondsSinceEpoch(
-        nowMidnight.millisecondsSinceEpoch,
+      final etNow = _toEtNoon(nowMidnight);
+      currentCycleStart = _fromEtMidnight(
+        EtDatetime(year: etNow.year, month: 1, day: 1),
       );
-      currentCycleStart = DateTime.fromMillisecondsSinceEpoch(
-        EtDatetime(year: etNow.year, month: 1, day: 1).moment,
-      );
-      nextCycleStart = DateTime.fromMillisecondsSinceEpoch(
-        EtDatetime(year: etNow.year + 1, month: 1, day: 1).moment,
+      nextCycleStart = _fromEtMidnight(
+        EtDatetime(year: etNow.year + 1, month: 1, day: 1),
       );
     } else {
       currentCycleStart = DateTime(nowMidnight.year, 1, 1);
@@ -148,22 +174,18 @@ final budgetEngineProvider = Provider<SpendingPower>((ref) {
     nextCycleStart = currentCycleStart.add(const Duration(days: 7));
   }
 
-  // The total days in THIS specific cycle (e.g., handles 28, 29, 30, 31 for months!)
-  final daysInCurrentCycle = nextCycleStart
-      .difference(currentCycleStart)
-      .inDays;
-
-  // The exact daily limit tailored to THIS specific calendar cycle
+  final rawCycleDays = nextCycleStart.difference(currentCycleStart).inDays;
+  final daysInCurrentCycle = rawCycleDays > 0 ? rawCycleDays : 1;
   final exactDailyLimit = limitAmount / daysInCurrentCycle;
 
-  // The days elapsed in the current cycle (including today)
   final elapsedDaysInCurrentCycle =
-      nowMidnight.difference(currentCycleStart).inDays + 1;
+      (nowMidnight.difference(currentCycleStart).inDays + 1).clamp(
+        1,
+        daysInCurrentCycle,
+      );
 
-  // How much they were allowed to spend up to today
   final allowedBudgetUpToToday = elapsedDaysInCurrentCycle * exactDailyLimit;
 
-  // 1. Calculate active amortizations today and collect amortized expense IDs
   double totalDailyAmortizedBurden = 0.0;
   int activeAmortizationsCount = 0;
   final Set<int> amortizedExpenseIds = {};
@@ -176,7 +198,6 @@ final budgetEngineProvider = Provider<SpendingPower>((ref) {
     }
   }
 
-  // 2. Sum up regular expenses spent in this active cycle (excluding amortized ones)
   double regularSpentInCurrentCycle = 0.0;
   for (final expense in expenses) {
     if (!expense.isPendingAi &&
@@ -187,7 +208,6 @@ final budgetEngineProvider = Provider<SpendingPower>((ref) {
     }
   }
 
-  // 3. Compute cycle amortization burden using the cycle-overlap algorithm
   double totalAmortizedBurdenInCycle = 0.0;
   for (final a in amortizations) {
     final windowStart = a.startDate.isAfter(currentCycleStart)
@@ -209,11 +229,25 @@ final budgetEngineProvider = Provider<SpendingPower>((ref) {
     }
   }
 
-  // Today's Spending Power!
+  // Reserve ONLY still-pending routine items (once committed to Expenses, they
+  // leave 'pending' and live in regularSpentInCurrentCycle -> zero double-count!)
+  double pendingRoutineAmount = 0.0;
+  int pendingRoutineCount = 0;
+  if (!isRoutinePaused && reserveRoutineBudget) {
+    final occs = todaysRoutinesAsync.value ?? const [];
+    for (final occ in occs) {
+      if (occ.status == 'pending' && occ.loggedExpenseId == null) {
+        pendingRoutineAmount += occ.plannedAmount;
+        pendingRoutineCount++;
+      }
+    }
+  }
+
   final todaySpendingPower =
       allowedBudgetUpToToday -
       regularSpentInCurrentCycle -
-      totalAmortizedBurdenInCycle;
+      totalAmortizedBurdenInCycle -
+      pendingRoutineAmount;
 
   return SpendingPower(
     todaySpendingPower: todaySpendingPower,
@@ -221,5 +255,7 @@ final budgetEngineProvider = Provider<SpendingPower>((ref) {
     hasBudget: true,
     totalDailyAmortizedBurden: totalDailyAmortizedBurden,
     activeAmortizationsCount: activeAmortizationsCount,
+    pendingRoutineAmount: pendingRoutineAmount,
+    pendingRoutineCount: pendingRoutineCount,
   );
 });

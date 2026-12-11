@@ -139,6 +139,24 @@ void main() {
       const announcement =
           'Ethio telecom wishes you a happy Ethiopian New Year!';
       expect(SmsParser.parseSms(sender: '127', body: announcement), isNull);
+
+      const creditedNoWith =
+          'Your CBE account has been credited ETB 1,200.00 by Payroll.';
+      expect(SmsParser.parseSms(sender: 'CBE', body: creditedNoWith), isNull);
+    });
+
+    test('uses word boundaries for category keywords', () {
+      const barbaraBody =
+          'You have paid ETB 300.00 to Barbara Store. Txn ID: TX1122.';
+      final barbara = SmsParser.parseSms(sender: '127', body: barbaraBody);
+      expect(barbara, isNotNull);
+      expect(barbara!.suggestedCategory, 'Shopping');
+
+      const vegasBody =
+          'You have paid ETB 450.00 to Vegas Supermarket. Txn ID: TX3344.';
+      final vegas = SmsParser.parseSms(sender: '127', body: vegasBody);
+      expect(vegas, isNotNull);
+      expect(vegas!.suggestedCategory, 'Shopping');
     });
   });
 

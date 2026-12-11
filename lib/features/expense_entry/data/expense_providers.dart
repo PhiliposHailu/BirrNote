@@ -1,33 +1,68 @@
+import 'dart:async';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import '../../../core/database/app_database.dart';
-import '../../../core/database/database_provider.dart';
-import '../../../core/database/daos/expense_dao.dart';
-import '../../../core/database/daos/category_dao.dart';
-import '../../../core/database/daos/amortization_dao.dart';
-import '../../../core/network/ai_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../../core/database/app_database.dart';
+export '../../../core/database/app_database.dart' show Expense;
+import '../../../core/database/daos/amortization_dao.dart';
+import '../../../core/database/daos/category_dao.dart';
+import '../../../core/database/daos/expense_dao.dart';
+import '../../../core/database/daos/weekly_routine_dao.dart';
+import '../../../core/database/database_provider.dart';
+import '../../../core/network/ai_service.dart';
 
-import 'dart:async'; // Add this at the top for Timer
+/// Parses user-entered monetary strings safely (handles comma grouping) and
+/// guarantees a finite positive amount (`> 0`), returning `null` if invalid.
+double? parsePositiveMoney(String raw) {
+  final normalized = raw.trim().replaceAll(',', '').replaceAll(' ', '');
+  if (normalized.isEmpty) return null;
+  final parsed = double.tryParse(normalized);
+  if (parsed == null || !parsed.isFinite || parsed <= 0) return null;
+  return parsed;
+}
 
-// ... (leave imports above intact, we'll insert below)
+/// Formats an editable monetary value without losing fractional digits
+/// (e.g., `60.0` -> `"60"`, `45.5` -> `"45.5"`).
+String formatEditableAmount(double amount) {
+  if (!amount.isFinite) return '';
+  if (amount == amount.truncateToDouble()) {
+    return amount.toStringAsFixed(0);
+  }
+  return amount
+      .toStringAsFixed(2)
+      .replaceFirst(RegExp(r'0+$'), '')
+      .replaceFirst(RegExp(r'\.$'), '');
+}
+
+class DeletedExpenseSnapshot {
+  final Expense expense;
+  final Amortization? amortization;
+  final RoutineOccurrence? routineOccurrence;
+
+  const DeletedExpenseSnapshot({
+    required this.expense,
+    this.amortization,
+    this.routineOccurrence,
+  });
+}
+
 // StateProvider to track which pending notes have failed their network request
 final failedAiNotesProvider = StateProvider<Set<int>>((ref) => {});
 
-// NEW: A smart provider that automatically rolls over exactly at midnight!
+// Smart provider that automatically rolls over at midnight
 class TodayNotifier extends StateNotifier<DateTime> {
   Timer? _timer;
   TodayNotifier()
     : super(
         DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day),
       ) {
-    // Check every 60 seconds if we've crossed midnight
     _timer = Timer.periodic(const Duration(seconds: 60), (_) {
       final now = DateTime.now();
       final todayMidnight = DateTime(now.year, now.month, now.day);
       if (todayMidnight.isAfter(state)) {
-        state = todayMidnight; // Trigger a rebuild across the app!
+        state = todayMidnight;
       }
     });
   }
@@ -46,11 +81,7 @@ final todayProvider = StateNotifierProvider<TodayNotifier, DateTime>((ref) {
 // 1. WATCH TODAY'S EXPENSES (For Home Screen)
 final expensesStreamProvider = StreamProvider<List<Expense>>((ref) {
   final expenseDao = ref.watch(expenseDaoProvider);
-  final today = ref.watch(
-    todayProvider,
-  ); // Now correctly recalculates at midnight!
-
-  // Use our new dynamic date fetcher
+  final today = ref.watch(todayProvider);
   return expenseDao.watchExpensesForDate(today);
 });
 
@@ -81,20 +112,34 @@ class ExpenseLogic {
   CategoryDao get categoryDao => ref.read(categoryDaoProvider);
   AiService get aiService => ref.read(aiServiceProvider);
   AmortizationDao get amortizationDao => ref.read(amortizationDaoProvider);
+  WeeklyRoutineDao get weeklyRoutineDao => ref.read(weeklyRoutineDaoProvider);
+
+  Future<AiService> _resolveAiService() async {
+    var key = aiService.apiKey;
+    if (key == null || key.isEmpty) {
+      key = await const FlutterSecureStorage().read(key: 'gemini_api_key');
+    }
+    if ((aiService.apiKey == null || aiService.apiKey!.isEmpty) &&
+        key != null &&
+        key.isNotEmpty) {
+      return AiService(key, modelName: aiService.modelName);
+    }
+    return aiService;
+  }
 
   // 1. ADD RAW NOTE (AI Parsing)
   Future<void> addRawNote(String text) async {
     if (text.trim().isEmpty) return;
 
+    final createdAt = DateTime.now();
     final pendingId = await expenseDao.insertExpense(
       ExpensesCompanion.insert(
         rawNote: text,
-        date: DateTime.now(),
+        date: createdAt,
         isPendingAi: const Value(true),
       ),
     );
 
-    // Clear any previous failure for this ID (just in case)
     ref.read(failedAiNotesProvider.notifier).update((state) {
       final newState = Set<int>.from(state);
       newState.remove(pendingId);
@@ -103,18 +148,7 @@ class ExpenseLogic {
 
     try {
       final activeCategories = await categoryDao.getActiveCategories();
-
-      // FALLBACK: If the user types instantly on launch before the Provider loads the key,
-      // we grab it directly from storage so it doesn't fail!
-      var key = aiService.apiKey;
-      if (key == null || key.isEmpty) {
-        key = await const FlutterSecureStorage().read(key: 'gemini_api_key');
-      }
-
-      final serviceToUse =
-          (aiService.apiKey == null || aiService.apiKey!.isEmpty) && key != null
-          ? AiService(key, modelName: aiService.modelName)
-          : aiService;
+      final serviceToUse = await _resolveAiService();
 
       final parsedList = await serviceToUse.parseNoteToExpenses(
         text,
@@ -131,21 +165,22 @@ class ExpenseLogic {
                 rawNote: item['extractedNote'].toString(),
                 amount: Value((item['amount'] as num).toDouble()),
                 category: Value(item['category'].toString()),
-                quantity: Value(item['quantity'] as int),
-                date: DateTime.now(),
+                quantity: Value((item['quantity'] as num).toInt()),
+                date: createdAt,
                 isPendingAi: const Value(false),
               ),
             );
           }
         });
       } else {
-        // Parsing returned null (e.g. timeout or no API key)
         ref
             .read(failedAiNotesProvider.notifier)
             .update((state) => Set.from(state)..add(pendingId));
       }
     } catch (e) {
-      print("Error in addRawNote: $e");
+      if (kDebugMode) {
+        debugPrint('Error in addRawNote (${e.runtimeType})');
+      }
       ref
           .read(failedAiNotesProvider.notifier)
           .update((state) => Set.from(state)..add(pendingId));
@@ -162,16 +197,16 @@ class ExpenseLogic {
 
     try {
       final activeCategories = await categoryDao.getActiveCategories();
+      final serviceToUse = await _resolveAiService();
 
       for (final note in pendingNotes) {
-        // Clear failure state for this note before retrying
         ref.read(failedAiNotesProvider.notifier).update((state) {
           final newState = Set<int>.from(state);
           newState.remove(note.id);
           return newState;
         });
 
-        final parsedList = await aiService.parseNoteToExpenses(
+        final parsedList = await serviceToUse.parseNoteToExpenses(
           note.rawNote,
           activeCategories,
         );
@@ -186,7 +221,7 @@ class ExpenseLogic {
                   rawNote: item['extractedNote'].toString(),
                   amount: Value((item['amount'] as num).toDouble()),
                   category: Value(item['category'].toString()),
-                  quantity: Value(item['quantity'] as int),
+                  quantity: Value((item['quantity'] as num).toInt()),
                   date: note.date,
                   isPendingAi: const Value(false),
                 ),
@@ -194,15 +229,15 @@ class ExpenseLogic {
             }
           });
         } else {
-          // Parsing failed on retry
           ref
               .read(failedAiNotesProvider.notifier)
               .update((state) => Set.from(state)..add(note.id));
         }
       }
     } catch (e) {
-      print("Error in syncPendingNotes: $e");
-      // Mark all attempted notes as failed if a fatal error occurs
+      if (kDebugMode) {
+        debugPrint('Error in syncPendingNotes (${e.runtimeType})');
+      }
       for (final note in pendingNotes) {
         ref
             .read(failedAiNotesProvider.notifier)
@@ -222,16 +257,16 @@ class ExpenseLogic {
     String source = 'manual',
     String? txnRef,
   }) async {
+    if (!amount.isFinite || amount <= 0) return;
     final expenseDate = date ?? DateTime.now();
 
-    // Atomic transaction: expense + optional amortization are committed together
     await expenseDao.transaction(() async {
       final expenseId = await expenseDao.insertExpense(
         ExpensesCompanion.insert(
-          rawNote: note.trim().isEmpty ? category : note,
+          rawNote: note.trim().isEmpty ? category : note.trim(),
           amount: Value(amount),
           category: Value(category),
-          quantity: Value(quantity),
+          quantity: Value(quantity < 1 ? 1 : quantity),
           date: expenseDate,
           isPendingAi: const Value(false),
           source: Value(source),
@@ -239,7 +274,7 @@ class ExpenseLogic {
         ),
       );
 
-      if (amortizeDays != null && amortizeDays > 1 && amount > 0) {
+      if (amortizeDays != null && amortizeDays > 1) {
         final startMidnight = DateTime(
           expenseDate.year,
           expenseDate.month,
@@ -294,20 +329,22 @@ class ExpenseLogic {
     required DateTime date,
     int? amortizeDays,
   }) async {
+    if (!amount.isFinite || amount <= 0) return;
+
     await expenseDao.transaction(() async {
       await expenseDao.updateExpense(
         ExpensesCompanion(
           id: Value(id),
-          rawNote: Value(note.trim().isEmpty ? category : note),
+          rawNote: Value(note.trim().isEmpty ? category : note.trim()),
           amount: Value(amount),
           category: Value(category),
-          quantity: Value(quantity),
+          quantity: Value(quantity < 1 ? 1 : quantity),
           date: Value(date),
           isPendingAi: const Value(false),
         ),
       );
 
-      if (amortizeDays != null && amortizeDays > 1 && amount > 0) {
+      if (amortizeDays != null && amortizeDays > 1) {
         final startMidnight = DateTime(date.year, date.month, date.day);
         final endMidnight = startMidnight.add(Duration(days: amortizeDays));
         final dailyBurden = amount / amortizeDays;
@@ -323,10 +360,49 @@ class ExpenseLogic {
             endDate: endMidnight,
           ),
         );
-      } else if (amortizeDays != null && amortizeDays <= 1) {
+      } else {
         await amortizationDao.deleteAmortizationByExpenseId(id);
       }
     });
+  }
+
+  // 5. ATOMIC DELETE + UNDO SNAPSHOT (Preserves Amortization & Routine Link)
+  Future<DeletedExpenseSnapshot?> deleteExpenseForUndo(int id) async {
+    final expense = await expenseDao.getExpenseById(id);
+    if (expense == null) return null;
+
+    final amortization = await amortizationDao.getAmortizationForExpense(id);
+    final routineOccurrence = await weeklyRoutineDao
+        .getOccurrenceByLoggedExpenseId(id);
+    await expenseDao.deleteExpense(id);
+    return DeletedExpenseSnapshot(
+      expense: expense,
+      amortization: amortization,
+      routineOccurrence: routineOccurrence,
+    );
+  }
+
+  Future<void> restoreDeletedExpense(DeletedExpenseSnapshot snapshot) async {
+    await expenseDao.transaction(() async {
+      await expenseDao.insertExpense(snapshot.expense.toCompanion(true));
+      if (snapshot.amortization != null) {
+        await amortizationDao.insertAmortization(
+          snapshot.amortization!.toCompanion(true),
+        );
+      }
+      if (snapshot.routineOccurrence != null) {
+        await weeklyRoutineDao.relinkOccurrenceExpense(
+          occurrenceId: snapshot.routineOccurrence!.id,
+          expenseId: snapshot.expense.id,
+          status: snapshot.routineOccurrence!.status,
+          resolvedAt: snapshot.routineOccurrence!.resolvedAt,
+        );
+      }
+    });
+  }
+
+  Future<Amortization?> getAmortizationForExpense(int expenseId) {
+    return amortizationDao.getAmortizationForExpense(expenseId);
   }
 }
 

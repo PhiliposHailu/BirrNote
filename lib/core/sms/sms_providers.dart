@@ -1,5 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../database/database_provider.dart';
+import 'sms_listener_service.dart';
 import 'sms_models.dart';
 
 const String kAutoTrackSmsKey = 'auto_track_sms';
@@ -27,10 +31,46 @@ final smsTrackingEnabledProvider =
       return SmsTrackingNotifier();
     });
 
-/// Reserved for future use: in-app SMS queue and review flow.
-/// Currently unused — the production deep-link flow uses the notification
-/// payload stream (NotificationService.onPayloadTapped → ManualEntrySheet)
-/// rather than this provider. Retained for future expansion (e.g. batch SMS review).
+class SmsController {
+  final Ref _ref;
+  SmsController(this._ref);
+
+  Future<void> startIfEnabledAndPermitted() async {
+    final prefs = await SharedPreferences.getInstance();
+    final isEnabled = prefs.getBool(kAutoTrackSmsKey) ?? false;
+    if (!isEnabled) return;
+
+    final status = await Permission.sms.status;
+    if (!status.isGranted) {
+      await _ref.read(smsTrackingEnabledProvider.notifier).setEnabled(false);
+      return;
+    }
+
+    await SmsListenerService().startListening(
+      resolveExpenseDao: () => _ref.read(expenseDaoProvider),
+    );
+  }
+
+  Future<bool> enableAndStart() async {
+    final status = await Permission.sms.request();
+    if (!status.isGranted) return false;
+    await _ref.read(smsTrackingEnabledProvider.notifier).setEnabled(true);
+    await SmsListenerService().startListening(
+      resolveExpenseDao: () => _ref.read(expenseDaoProvider),
+    );
+    return true;
+  }
+
+  Future<void> disableAndStop() async {
+    await _ref.read(smsTrackingEnabledProvider.notifier).setEnabled(false);
+    SmsListenerService().stopListening();
+  }
+}
+
+final smsControllerProvider = Provider<SmsController>((ref) {
+  return SmsController(ref);
+});
+
 final pendingSmsTransactionProvider = StateProvider<ParsedBankSms?>(
   (ref) => null,
 );

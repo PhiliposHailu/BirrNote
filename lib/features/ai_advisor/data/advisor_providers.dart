@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../../core/database/database_provider.dart';
@@ -89,7 +90,9 @@ class AdvisorLogic {
         ref.read(advisorChatProvider.notifier).state = currentHistory;
       }
     } catch (e) {
-      print("Advisor Sync Error: $e");
+      if (kDebugMode) {
+        debugPrint('Advisor Sync Error (${e.runtimeType})');
+      }
       final currentHistory = List<Map<String, String>>.from(
         ref.read(advisorChatProvider),
       );
